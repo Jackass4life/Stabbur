@@ -123,6 +123,19 @@ def test_audit_and_backup(api):
     assert api.c.get("/api/backup").content[:15] == b"SQLite format 3"
 
 
+def test_log_names_what_was_removed(api):
+    """Efter en sletning er partiet væk, så historikken er det eneste spor."""
+    pid = api.post("/products", json={"name": "Vand", "item": "Drikkevand", "amount": 1.5})["id"]
+    first = api.post("/lots", json={"product_id": pid, "qty": 3})["id"]
+    api.patch(f"/lots/{first}", json={"qty": 2})
+    api.delete(f"/lots/{first}")
+    api.post("/lots", json={"product_id": pid, "qty": 4})
+    api.post("/households", json={"name": "Sommerhus"})
+    api.delete(f"/products/{pid}")                              # partierne ryger med
+    texts = [e["text"] for e in api.get("/log?stock=true")]
+    assert texts == ["Slettet fra varekartoteket: Vand", "-4 Vand", "+4 Vand", "-2 Vand", "Vand: 3 → 2", "+3 Vand"]
+
+
 def test_upgrade_from_v05(tmp_path):
     """En database fra v0.5 skal virke uændret efter opgradering."""
     with TestClient(build(tmp_path, db=FIXTURE)) as client:

@@ -9,6 +9,7 @@ def setup(reg):
     reg.provide(StockReader, service.stock)
     reg.on("status", lambda c, hid, s: service.alerts(c, s, hid), order=20)
     reg.on("household.summary", service.summary, order=20)
+    reg.on("product.before_delete", service.on_product_before_delete)
     reg.on("household.before_delete", service.on_household_before_delete)
     reg.on("household.delete", service.on_household_delete, order=20)
     reg.on("location.before_delete", service.on_location_before_delete)
