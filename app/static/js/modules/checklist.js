@@ -4,10 +4,6 @@ export default function register(app) {
   const { esc, amt, num, plural } = F;
 
   const items = () => app.status?.items || [];
-  function findItem(q) {
-    const l = String(q || '').toLowerCase().trim(); if (!l) return null;
-    return items().find((x) => x.name.toLowerCase() === l) || items().find((x) => x.name.toLowerCase().startsWith(l)) || items().find((x) => x.name.toLowerCase().includes(l));
-  }
   const missingList = () => items().filter((x) => !x.optional && x.pct !== null && x.pct < 100)
     .sort((a, b) => (a.kind === 'check') - (b.kind === 'check') || a.pct - b.pct);
   function sectionPct(list) {
@@ -18,11 +14,11 @@ export default function register(app) {
   function itemRow(x) {
     const t = UI.tone(x.pct, x.kind === 'check' ? (x.checked ? 1 : 0) : x.have);
     if (x.kind === 'check') {
-      return `<div class="row" data-act="tjek" data-id="${x.id}"><div class="t"><div class="n">${esc(x.name)}</div>${x.source ? `<div class="s">${esc(x.source)}</div>` : ''}</div>
-        <div class="r"><span class="tick ${x.checked ? 'on' : ''}"></span></div></div>`;
+      return `<div class="row" data-act="punkt" data-id="${x.id}"><div class="t"><div class="n">${esc(x.name)}</div>${x.source ? `<div class="s">${esc(x.source)}</div>` : ''}</div>
+        <div class="r"><button type="button" class="tickbtn" data-act="tjek" data-id="${x.id}" role="checkbox" aria-checked="${x.checked}" aria-label="${esc(x.name)}"><span class="tick ${x.checked ? 'on' : ''}"></span></button></div></div>`;
     }
     const sub = x.pct === null
-      ? (x.have > 0 ? `${amt(x.have, x.unit)} · valgfri` : 'Valgfri · sæt mål med “mål”')
+      ? (x.have > 0 ? `${amt(x.have, x.unit)} · valgfri` : 'Valgfri')
       : `${amt(x.have, x.unit)} af ${amt(x.target, x.unit)}${x.expired > 0 ? ` · ${amt(x.expired, x.unit)} udløbet` : ''}`;
     const right = x.pct === null ? '—' : x.pct >= 100 ? '<span class="tick on"></span>'
       : `<span class="mini"><i class="b-${t}" style="width:${Math.max(x.pct, 3)}%"></i></span><span class="c-${t}">${x.have <= 0 ? 'Mangler' : x.pct + '%'}</span>`;
@@ -38,12 +34,11 @@ export default function register(app) {
       ${x.days_covered !== null ? `<div><b>${num(x.days_covered)}</b><span>døgn</span></div>` : ''}</div>
       ${x.pct !== null ? `<div class="bar-l"><i class="b-${t}" style="width:${Math.min(x.pct, 100)}%"></i></div>` : ''}` : ''}
       <p class="sec" style="margin:12px 4px">${esc(x.source)}</p>${lots}
-      <section class="grp"><div class="card">
-        ${x.kind === 'stock' ? UI.fillRow('Ret mål', '', `mål "${x.name}" `, `fast ${num(x.target_fixed)} · pr. person ${num(x.target_per_person)} · pr. person pr. døgn ${num(x.target_per_person_day)}`) : ''}
-        ${UI.fillRow('Omdøb eller flyt punkt', '', `ret punkt "${x.name}" `, 'navn= sektion= enhed=')}
-        ${UI.fillRow(x.optional ? 'Gør påkrævet' : 'Gør valgfri', '', `valgfri "${x.name}" ${x.optional ? 'nej' : 'ja'}`)}
-        ${UI.fillRow('Slet punkt', '', `slet punkt "${x.name}"`, '', 'c-bad')}
-      </div></section>`);
+      <div class="card gap">
+        ${x.kind === 'check' ? UI.row(x.checked ? 'Fjern flueben' : 'Sæt flueben', { act: 'tjek', data: { id: x.id } }) : ''}
+        ${UI.row('Ret punkt', { act: 'punkt-ret', data: { id: x.id } })}
+        ${UI.row('Slet punkt', { act: 'punkt-slet', data: { id: x.id }, cls: 'c-bad' })}
+      </div>`);
   }
 
   async function toggleCheck(id, val) {
@@ -51,17 +46,9 @@ export default function register(app) {
     await api('/items/' + id, { method: 'PATCH', body: { checked: val ?? !x.checked } });
     await app.refresh();
     const y = items().find((i) => i.id === id);
-    app.ok(`${y.checked ? '✓' : '○'} ${y.name}`);
+    app.closeSheet(); app.ok(`${y.checked ? '✓' : '○'} ${y.name}`);
   }
 
-  async function pickItem(def) {
-    const names = items().filter((x) => x.kind === 'stock').map((x) => x.name);
-    for (;;) {
-      const it = findItem(await app.ask('Hvilket punkt hører varen til?', def || '', names));
-      if (it && it.kind === 'stock') return it;
-      app.err('Ukendt punkt — vælg fra listen');
-    }
-  }
   const LOOK = {                       // sektion → [ikon, farve, kort navn]
     Drikkevand: ['water', '#0a7aff', 'Vand'], Mad: ['food', '#b25000'], 'Hygiejne og toilet': ['soap', '#5e5ce6', 'Hygiejne'],
     Varme: ['heat', '#d70015'], 'Nødstrøm og lys': ['power', '#8a6100', 'Strøm og lys'], 'Medicin og førstehjælp': ['med', '#c41e58', 'Medicin'],
@@ -78,7 +65,7 @@ export default function register(app) {
         <span class="t"><span class="n">${esc(name)}</span></span><span class="r">${bar}<span class="val">${val}</span> ›</span></button>`;
     }).join('');
   }
-  app.services.checklist = { findItem, pickItem, showItem, itemRow, categories };
+  app.services.checklist = { showItem, categories };
 
   // ---------- oversigt og visninger ----------
   app.overview(10, (st) => {
@@ -91,7 +78,7 @@ export default function register(app) {
 
   app.view('kategori', (s) => {
     const list = items().filter((x) => x.section === s.sec);
-    return UI.back('Lager', 'lager') + `<div class="gh"><h2>${esc(s.sec)}</h2></div><div class="card">${list.map(itemRow).join('')}</div>` +
+    return UI.back('Lager', 'lager') + `<div class="gh"><h2>${esc(s.sec)}</h2></div><div class="card">${list.map(itemRow).join('')}</div><div class="card gap">${UI.row('Nyt punkt', { act: 'punkt-ny', data: { sec: s.sec } })}</div>` +
       (s.sec === 'Mad' ? '<div class="foot">Kog aldrig indendørs på grill eller stormkøkken.</div>' : '');
   }, { tab: 'lager' });
 
@@ -112,67 +99,56 @@ export default function register(app) {
   app.action('punkt', (el) => showItem(el.dataset.id));
   app.action('tjek', (el) => toggleCheck(+el.dataset.id));
 
-  // ---------- kommandoer ----------
-  const need = (q, kind) => { const it = findItem(q); if (!it || (kind && it.kind !== kind)) throw new Error('Ukendt punkt: ' + q); return it; };
-  app.command('mangler', { aliases: ['m', 'indkøb', 'need'], help: 'Indkøbsliste over det der mangler', run: async () => app.go('mangler') });
-  app.command('punkt', { aliases: ['p', 'info'], help: 'Detaljer for et punkt: punkt <navn>', run: async (a) => showItem(need(a.join(' ')).id) });
-  app.command('tjek', { aliases: ['x', 'check'], help: 'Afkryds: tjek <punkt> [ja|nej]', run: async (args) => {
-    const last = (args.at(-1) || '').toLowerCase();
-    const val = ['ja', 'j'].includes(last) ? true : ['nej', 'n'].includes(last) ? false : undefined;
-    await toggleCheck(need((val === undefined ? args : args.slice(0, -1)).join(' '), 'check').id, val);
-  } });
-  app.command('mål', { aliases: ['target'], help: 'mål <punkt> fast=1 pr_person=1 pr_døgn=3', run: async (args) => {
-    const [o, rest] = F.kv(args); const it = need(rest.join(' '), 'stock'), body = {};
-    if (o.fast !== undefined) body.target_fixed = F.toNum(o.fast);
-    if ((o.pr_person ?? o.pp) !== undefined) body.target_per_person = F.toNum(o.pr_person ?? o.pp);
-    if ((o['pr_døgn'] ?? o.ppd) !== undefined) body.target_per_person_day = F.toNum(o['pr_døgn'] ?? o.ppd);
-    if (!Object.keys(body).length) throw new Error('Angiv fast=, pr_person= eller pr_døgn=');
-    if (Object.values(body).some((v) => !(v >= 0))) throw new Error('Værdier skal være tal ≥ 0');
-    body.source = (it.source && !it.source.includes('mål sat manuelt') ? it.source + ' · ' : '') + 'mål sat manuelt';
-    await api('/items/' + it.id, { method: 'PATCH', body });
-    UI.closeSheet(); await app.refresh(); app.ok('Mål opdateret: ' + it.name);
-  } });
-  app.command('valgfri', { help: 'valgfri <punkt> ja|nej', run: async (args) => {
-    const last = (args.at(-1) || '').toLowerCase();
-    if (!['ja', 'j', 'nej', 'n'].includes(last)) throw new Error('valgfri <punkt> ja|nej');
-    const it = need(args.slice(0, -1).join(' ')), v = ['ja', 'j'].includes(last);
-    await api('/items/' + it.id, { method: 'PATCH', body: { optional: v } });
-    UI.closeSheet(); await app.refresh(); app.ok(`${it.name} er nu ${v ? 'valgfri' : 'påkrævet'}`);
-  } });
-  app.command('nyt', { aliases: ['ny'], help: 'Nyt punkt: nyt <sektion> <navn> [enhed] [type=tjek]', run: async (args) => {
-    const [o, rest] = F.kv(args);
-    if (rest.length < 2) throw new Error('nyt <sektion> <navn> [enhed] [type=tjek]');
-    const kind = (o.type || '').startsWith('tjek') ? 'check' : 'stock';
-    await api('/items', { method: 'POST', body: { section: rest[0], name: rest[1], unit: kind === 'check' ? '' : (rest[2] || 'stk'), kind, optional: kind === 'stock' } });
-    await app.refresh(); app.ok('Punkt oprettet: ' + rest[1]);
-  } });
-  const isPunkt = (a) => (a[0] || '').toLowerCase() === 'punkt';
-  app.command('ret', { match: isPunkt, help: 'ret punkt <navn> navn= sektion= enhed= udløb=ja|nej', run: async (args) => {
-    const [o, rest] = F.kv(args); const it = need(rest.slice(1).join(' ')), body = {};
-    if (o.navn) body.name = o.navn;
-    if (o.sektion) body.section = o.sektion;
-    if (o.enhed !== undefined) body.unit = o.enhed;
-    if (o['udløb'] !== undefined) body.tracks_expiry = F.yes(o['udløb']);
-    if (!Object.keys(body).length) throw new Error('ret punkt <navn> navn=… sektion=… enhed=… udløb=ja|nej');
-    await api('/items/' + it.id, { method: 'PATCH', body }); UI.closeSheet(); await app.refresh(); app.ok('Punkt opdateret');
-  } });
-  app.command('slet', { match: isPunkt, help: 'slet punkt <navn>', run: async (args) => {
-    const it = need(args.slice(1).join(' '));
-    if ((await app.ask(`Slet punktet “${it.name}” fra tjeklisten? Skriv ja`, 'nej')).toLowerCase() !== 'ja') return app.toast('Ikke slettet');
-    await api('/items/' + it.id, { method: 'DELETE' }); UI.closeSheet(); await app.refresh(); app.ok('Punkt slettet: ' + it.name);
-  } });
+  // ---------- formularer ----------
+  const sections = () => [...new Set(items().map((x) => x.section))];
+  const TARGETS = [['target_fixed', 'Fast mål'], ['target_per_person', 'Mål pr. person'], ['target_per_person_day', 'Mål pr. person pr. døgn']];
+  const byId = (id) => items().find((x) => x.id === +id);
 
-  app.suggest((v) => items().filter((x) => x.name.toLowerCase().includes(v)).slice(0, 4)
-    .map((it) => ({ k: it.name, d: it.section, fill: `punkt ${it.name}`, submit: true })));
+  function newItem(section = '') {
+    app.form({ title: 'Nyt punkt', submit: 'Opret', fields: [
+      { name: 'name', label: 'Navn' }, { name: 'section', label: 'Sektion', value: section, list: sections() },
+      { name: 'kind', label: 'Type', type: 'select', options: [['stock', 'Mængde'], ['check', 'Flueben']], value: 'stock' },
+      { name: 'unit', label: 'Enhed', value: 'stk', when: (v) => v.kind === 'stock' }], onSubmit: async (v) => {
+      if (!v.name || !v.section) throw new Error('Navn og sektion skal udfyldes');
+      await api('/items', { method: 'POST', body: { section: v.section, name: v.name, kind: v.kind, unit: v.kind === 'check' ? '' : v.unit || 'stk', optional: v.kind === 'stock' } });
+      await app.refresh(); app.ok('Punkt oprettet: ' + v.name);
+    } });
+  }
+  function editItem(x) {
+    const stock = x.kind === 'stock';
+    app.form({ title: x.name, fields: [
+      { name: 'name', label: 'Navn', value: x.name }, { name: 'section', label: 'Sektion', value: x.section, list: sections() },
+      ...(stock ? [{ name: 'unit', label: 'Enhed', value: x.unit }, ...TARGETS.map(([name, label]) => ({ name, label, type: 'number', value: x[name] })),
+        { name: 'tracks_expiry', label: 'Har udløbsdato', type: 'switch', value: x.tracks_expiry }] : []),
+      { name: 'optional', label: 'Valgfri', type: 'switch', value: x.optional }], onSubmit: async (v) => {
+      if (!v.name || !v.section) throw new Error('Navn og sektion skal udfyldes');
+      const body = { name: v.name, section: v.section, optional: v.optional };
+      if (stock) {
+        Object.assign(body, { unit: v.unit, tracks_expiry: v.tracks_expiry });
+        const changed = TARGETS.filter(([k]) => v[k] !== x[k]);
+        for (const [k, label] of changed) { if (!(v[k] >= 0)) throw new Error(label + ' skal være et tal ≥ 0'); body[k] = v[k]; }
+        if (changed.length) body.source = (x.source && !x.source.includes('mål sat manuelt') ? x.source + ' · ' : '') + 'mål sat manuelt';
+      }
+      await api('/items/' + x.id, { method: 'PATCH', body });
+      await app.refresh(); app.ok('Punkt opdateret');
+    } });
+  }
+  app.action('punkt-ny', (el) => newItem(el.dataset.sec));
+  app.action('punkt-ret', (el) => editItem(byId(el.dataset.id)));
+  app.action('punkt-slet', (el) => {
+    const x = byId(el.dataset.id);
+    app.form({ title: `Slet ${x.name}?`, submit: 'Slet', danger: true, onSubmit: async () => {
+      await api('/items/' + x.id, { method: 'DELETE' }); await app.refresh(); app.ok('Punkt slettet: ' + x.name);
+    } });
+  });
+  app.dataRow(30, () => UI.row('Nyt punkt på tjeklisten', { act: 'punkt-ny', data: { sec: '' } }));
 
-  for (const [a, k] of [['voksne', 'adults'], ['voksen', 'adults'], ['børn', 'children'], ['barn', 'children'], ['barnemad', 'child_food_pct'], ['døgn', 'days']]) app.settingAlias(a, k);
+  const PERSONS = [{ name: 'adults', label: 'Voksne' }, { name: 'children', label: 'Børn' }, { name: 'child_food_pct', label: 'Børns madbehov (%)' }, { name: 'days', label: 'Klar i døgn' }];
+  app.action('set-personer', () => app.editSettings('Personer og døgn', PERSONS));
   app.settings(20, (st) => {
     const s = st.settings;
     return UI.section('Personer og døgn',
-      UI.fillRow('Voksne', s.adults, 'sæt voksne ') + UI.fillRow('Børn', s.children, 'sæt børn ') +
-      UI.fillRow('Børns madbehov', s.child_food_pct + ' %', 'sæt barnemad ', 'I procent af en voksens. Gælder kun sektionen Mad') +
-      UI.fillRow('Klar i antal døgn', s.days, 'sæt døgn ', 'Myndighederne anbefaler mindst 3'),
-      esc(F.people(s)), `Gælder kun ${esc(s.household)}. Vand, kontanter, tæpper og øvrige punkter pr. person tæller børn som en hel person.`);
+      UI.row('Personer', { value: F.people(s), act: 'set-personer' }) +
+      UI.row('Klar i antal døgn', { value: s.days, sub: 'Myndighederne anbefaler mindst 3', act: 'set-personer' }));
   });
-  app.dataRow(30, () => UI.fillRow('Nyt punkt på tjeklisten', '', 'nyt ', 'nyt <sektion> <navn> [enhed] [type=tjek]'));
 }

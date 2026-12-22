@@ -22,25 +22,10 @@
   <main id="view"></main>
 </div>
 
-<div class="bar" id="bar" hidden>
-  <div class="barin">
-    <div id="ask" class="ask" hidden></div>
-    <div class="barrow">
-      <label class="field">
-        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6"/><path d="M13 13l5 5"/></svg>
-        <input id="cmd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
-               enterkeyhint="go" placeholder="Søg eller skriv en kommando" aria-label="Kommando">
-        <span id="modechip" class="chip"></span>
-      </label>
-      <button type="button" id="cmdok" class="txtbtn strong">OK</button>
-      <button type="button" id="cmdclose" class="txtbtn">Luk</button>
-    </div>
-    <ul id="sugg" class="sugg" hidden></ul>
-  </div>
-</div>
+<div id="cam" hidden><video playsinline muted></video><button type="button" id="camclose" class="btn alt">Luk kamera</button></div>
 
 <div id="toast" class="toast" role="status" hidden></div>
-<div id="sheet" class="sheet" hidden><div class="sheet-card" role="dialog" aria-modal="true"><div id="sheetbody"></div></div></div>
+<div id="sheet" class="sheet" hidden><div class="sheet-card" role="dialog" aria-modal="true"><button type="button" class="txtbtn close" data-close>Luk</button><div id="sheetbody"></div></div></div>
 
 <script type="module" src="js/main.js"></script>
 </body>

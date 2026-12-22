@@ -53,12 +53,12 @@ export function miniRing(pct) {
   return `<svg class="mring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="${r}" stroke="var(--fill)"/><circle cx="20" cy="20" r="${r}" stroke="${ringColor(pct)}" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - Math.min(pct, 100) / 100)}"/></svg>`;
 }
 
-/** Række der forudfylder kommandolinjen, når man trykker på den. */
-export function fillRow(label, value, fillText, sub = '', cls = '') {
-  return `<div class="row" data-fill="${esc(fillText)}"><div class="t"><div class="n ${cls}">${esc(label)}</div>${sub ? `<div class="s">${esc(sub)}</div>` : ''}</div><div class="r">${esc(value)} ›</div></div>`;
+/** Række man kan trykke på: act = handling (app.action), data = data-attributter. */
+export function row(label, { value = '', sub = '', act = '', data = {}, cls = '' } = {}) {
+  const attrs = Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
+  return `<button type="button" class="row" data-act="${act}"${attrs}><span class="t"><span class="n ${cls}">${esc(label)}</span>${sub ? `<span class="s">${esc(sub)}</span>` : ''}</span><span class="r">${esc(value)} ›</span></button>`;
 }
 export const section = (title, inner, right = '', foot = '') =>
   `<section class="grp"><div class="gh"><h2>${esc(title)}</h2><span>${right}</span></div><div class="card">${inner}</div>${foot ? `<div class="foot">${foot}</div>` : ''}</section>`;
 export const back = (label = 'Oversigt', target = 'oversigt') => `<span class="back" data-go="${esc(target)}">‹ ${esc(label)}</span>`;
 export const empty = (text) => `<div class="empty">${esc(text)}</div>`;
-export const kbd = (t) => `<span class="kbd">${esc(t)}</span>`;

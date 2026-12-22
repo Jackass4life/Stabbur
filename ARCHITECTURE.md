@@ -1,6 +1,6 @@
 # Arkitektur
 
-Appen er bygget af en lille **kerne** og en række selvstændige **moduler**. Kernen kender ingen moduler ved navn. Et modul ejer sine egne tabeller, sit API, sine kommandoer og visninger, og det kan slås til og fra uden at røre anden kode.
+Appen er bygget af en lille **kerne** og en række selvstændige **moduler**. Kernen kender ingen moduler ved navn. Et modul ejer sine egne tabeller, sit API, sine formularer og visninger, og det kan slås til og fra uden at røre anden kode.
 
 ```
 app/
@@ -30,7 +30,7 @@ app/
 │   └── _template/           skabelon til nye moduler (indlæses ikke)
 └── static/js/
     ├── main.js              indlæser kun de moduler serveren har slået til
-    ├── core/                api, kommandolinje, registre, formattering, UI-byggesten
+    ├── core/                api, formularer, registre, formattering, UI-byggesten
     └── modules/             én fil pr. modul + _template.js
 ```
 
@@ -51,7 +51,7 @@ Fuldt optrukne pile er `requires`: modulet kan ikke køre uden. Den prikkede pil
 | Princip | Hvor |
 |---|---|
 | **S** Single responsibility | Hvert modul har én opgave og deler den op i `schema.py` (tabeller), `service.py` (regler og data), `api.py` (HTTP) og `__init__.py` (hvordan modulet kobles på). Services kender ikke HTTP; de rejser domænefejl, som kernen oversætter. |
-| **O** Open/closed | Nye funktioner tilføjes ved at registrere sig, ikke ved at ændre eksisterende kode: hooks (`status`, `household.summary`, `household.delete`, `export` …), indstillinger (`SettingSpec`), og i frontenden `app.command`, `app.view`, `app.overview`, `app.settings`, `app.dataRow`, `app.suggest`. Flere moduler kan dele et verbum. F.eks. har `ret` en handler for `L12` (lager), en for `#3` (varer) og en for `punkt` (tjekliste), og hver handler har sin egen `match`-funktion. |
+| **O** Open/closed | Nye funktioner tilføjes ved at registrere sig, ikke ved at ændre eksisterende kode: hooks (`status`, `household.summary`, `household.delete`, `export` …), indstillinger (`SettingSpec`), og i frontenden `app.view`, `app.tab`, `app.overview`, `app.settings`, `app.dataRow` og `app.action`. |
 | **L** Liskov substitution | Alle implementeringer af en port kan erstatte hinanden, også Null-implementeringerne (`NullStock`, `NullLocations`). Et modul, der bruger en port, opfører sig korrekt, uanset hvilken implementering det får. |
 | **I** Interface segregation | Portene er små og målrettede: `ItemDirectory`, `StockReader`, `LocationDirectory`, `HouseholdDirectory`. Et modul afhænger kun af de metoder, det bruger. |
 | **D** Dependency inversion | Moduler importerer aldrig hinanden. De afhænger af abstraktioner i `core.ports` og får implementeringer fra registret (`registry.get(StockReader, NullStock())`). I frontenden sker det samme via `app.services.<navn>?.funktion()`. |
@@ -94,7 +94,6 @@ module = Module(
 
 ```js
 export default function register(app) {
-  app.command('navn', { aliases, help, run(args), match?(args) });
   app.view('navn', async (screen, status) => html, { title, tab });  // title = stor overskrift, tab = markeret menupunkt
   app.tab(order, { view, label, icon });     // punkt i menuen (tabbar/sidebar)
   app.primaryAction({ label, action });      // den store knap i menuen
@@ -102,9 +101,10 @@ export default function register(app) {
   app.settings(order, (status) => html);     // sektion under Indstillinger
   app.dataRow(order, (status) => html);      // række under Mere
   app.header(order, (status) => html);       // del af linjen under titlen
-  app.suggest((tekst) => [{ k, d, fill, submit }]);
   app.action('navn', (element) => …);        // data-act="navn"
-  app.settingAlias('voksne', 'adults');      // til kommandoen sæt
+  app.form({ title, fields, submit, onSubmit }); // formular i panel nedefra
+  app.menu(titel, [[tekst, funktion]]);     // liste af valg
+  app.onBarcode = (kode) => …;              // USB-scanner (sættes af lagermodulet)
   app.on('status' | 'login' | 'logout', fn);
   app.services.mitmodul = { … };             // tilbyd funktioner til andre moduler
 }

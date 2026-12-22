@@ -17,7 +17,6 @@ export default function register(app) {
     await app.refresh(); app.ok('PDF hentet. Print den, og læg den frem');
   }
   app.action('printout', download);
-  app.command('print', { aliases: ['pdf', 'udskriv'], help: 'Hent PDF af lageret til print', run: download });
 
   const card = (sub, cls = '') => `<div class="card printc"><span class="badge" style="background:#8e8e93">${UI.icon('pdf')}</span>
     <span class="t"><span class="n">Nødprint</span><span class="s ${cls}">${esc(sub)}</span></span><button type="button" class="pillbtn" data-act="printout">Print</button></div>`;
@@ -29,8 +28,8 @@ export default function register(app) {
   });
   app.dataRow(15, () => `<button type="button" class="row" data-act="printout"><span class="badge" style="background:#8e8e93">${UI.icon('pdf')}</span><span class="t"><span class="n">Nødprint (PDF)</span></span><span class="r">›</span></button>`);
 
-  app.settingAlias('printdage', 'print_days'); app.settingAlias('printændringer', 'print_changes');
   app.settings(35, (st) => UI.section('Nødprint',
-    UI.fillRow('Forældet efter', st.settings.print_days + ' dage', 'sæt printdage ', 'Kun hvis lageret er ændret') +
-    UI.fillRow('Forældet ved', st.settings.print_changes + ' ændringer', 'sæt printændringer ', 'Uanset alder')));
+    UI.row('Forældet efter', { value: st.settings.print_days + ' dage', sub: 'Kun hvis lageret er ændret', act: 'set-print' }) +
+    UI.row('Forældet ved', { value: st.settings.print_changes + ' ændringer', sub: 'Uanset alder', act: 'set-print' })));
+  app.action('set-print', () => app.editSettings('Nødprint', [{ name: 'print_days', label: 'Dage' }, { name: 'print_changes', label: 'Ændringer' }]));
 }
