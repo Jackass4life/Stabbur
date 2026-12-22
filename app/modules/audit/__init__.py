@@ -9,13 +9,16 @@ router = Router(prefix="/api")
 
 
 @router.get("/log")
-def get_log(limit: int = 30):
+def get_log(limit: int = 30, stock: bool = False):
+    """stock=true: kun det, der har ændret lager eller varekartotek (det Historik viser)."""
     hid = context.household()
     with tx() as c:
         has_hh = bool(c.execute("SELECT 1 FROM sqlite_master WHERE name='households'").fetchone())
         name = "(SELECT name FROM households h WHERE h.id=e.household_id)" if has_hh else "NULL"
+        only = (" AND (e.kind IN ('add','use','qty') OR (e.kind='delete' AND "
+                "(e.product_id IS NOT NULL OR e.lot_id IS NOT NULL)))") if stock else ""
         return rows(c.execute(f"SELECT e.*, {name} AS household FROM events e "
-                              "WHERE e.household_id=? OR e.household_id IS NULL ORDER BY e.id DESC LIMIT ?",
+                              f"WHERE (e.household_id=? OR e.household_id IS NULL){only} ORDER BY e.id DESC LIMIT ?",
                               (hid, max(1, min(limit, 500)))))
 
 

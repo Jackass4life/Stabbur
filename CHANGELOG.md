@@ -8,6 +8,7 @@
 - Tastatur og skærmlæser flyttes med ind i nye paneler (#7).
 
 ### Ændret
+- **Historik** viser, hvad der er tilføjet, brugt, slettet og rettet, med varenavn og antal, dag for dag. Slettes en vare, noteres også det antal, der forsvandt.
 - Nyt design til telefon og tablet: menu i bunden eller i siden, stor **Tilføj vare**-knap, kort hjemmeskærm og en side pr. kategori.
 - Login har en knap.
 - Alt gøres med knapper og formularer.

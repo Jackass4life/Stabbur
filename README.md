@@ -75,7 +75,7 @@ Mængder uden kilde (toiletpapir, batterier, tæpper, olie) er appens eget skøn
 - Efter 5 forkerte login-forsøg fra samme IP spærres der i 15 minutter.
 - Skift af adgangskode logger brugerens øvrige sessioner ud. Det samme sker, når en admin nulstiller en anden brugers kode.
 - Roller: **admin** styrer brugere og er den eneste, der kan eksportere data og tage backup. **medlem** kan alt andet: lager, varer, tjekliste og indstillinger.
-- Hændelsesloggen registrerer, hvilken bruger der lavede hvad.
+- Hændelsesloggen registrerer, hvilken bruger der lavede hvad. **Mere → Historik** viser, hvad der er tilføjet, brugt, slettet og rettet på lageret.
 
 ## Husstande
 

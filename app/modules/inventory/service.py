@@ -64,6 +64,10 @@ def _own(c, lid: int, hid: int) -> dict:
     return dict(r)
 
 
+def _product_name(c, pid: int) -> str:
+    return c.execute("SELECT name FROM products WHERE id=?", (pid,)).fetchone()["name"]
+
+
 def _check_location(c, loc_id, hid):
     if loc_id is not None and not _locs().exists(c, loc_id, hid):
         raise NotFound("Placering findes ikke i husstanden")
@@ -117,7 +121,7 @@ def add(c, hid, product_id, qty, purchased, expires, location_id, location, note
 
 
 def patch(c, hid, lid, data: dict) -> None:
-    _own(c, lid, hid)
+    before = _own(c, lid, hid)
     if "qty" in data and data["qty"] is None:
         raise Invalid("Antal mangler")
     for k in ("purchased", "expires"):
@@ -134,13 +138,17 @@ def patch(c, hid, lid, data: dict) -> None:
     update(c, "lots", data, "id=?", (lid,))
     if data.get("qty") is not None and data["qty"] <= 0:
         c.execute("DELETE FROM lots WHERE id=?", (lid,))
-    log(c, "edit", f"Parti {lid} ændret", lot_id=lid)
+    name, old, new = _product_name(c, before["product_id"]), before["qty"], data.get("qty")
+    if new is not None and new != old:
+        log(c, "qty", f"{name}: {old:g} → {max(new, 0):g}", before["product_id"], lid, new - old)
+    else:
+        log(c, "edit", f"{name} ændret", before["product_id"], lid)
 
 
 def delete(c, hid, lid) -> None:
-    _own(c, lid, hid)
+    l = _own(c, lid, hid)
     c.execute("DELETE FROM lots WHERE id=?", (lid,))
-    log(c, "delete", f"Parti {lid} slettet", lot_id=lid)
+    log(c, "delete", f"-{l['qty']:g} {_product_name(c, l['product_id'])}", l["product_id"], lid, l["qty"])
 
 
 def consume(c, hid, qty, product_id=None, lot_id=None) -> dict:
@@ -168,7 +176,7 @@ def consume(c, hid, qty, product_id=None, lot_id=None) -> dict:
         used.append({"lot_id": l["id"], "qty": take, "expires": l["expires"]})
         left -= take
     pid = ls[0]["product_id"]
-    name = c.execute("SELECT name FROM products WHERE id=?", (pid,)).fetchone()["name"]
+    name = _product_name(c, pid)
     log(c, "use", f"-{qty - left:g} {name}", pid, None, qty - left)
     return {"used": used, "short": round(left, 3), "name": name}
 
@@ -226,6 +234,13 @@ def on_location_before_delete(c, location_id, move_to):
 def on_location_delete(c, location_id, move_to):
     n = c.execute("UPDATE lots SET location_id=? WHERE location_id=?", (move_to or None, location_id)).rowcount
     return {"moved_lots": n}
+
+
+def on_product_before_delete(c, pid):
+    """Partierne slettes sammen med varen (cascade). Skriv i hver husstands historik, hvad der forsvandt."""
+    name = _product_name(c, pid)
+    for r in rows(c.execute("SELECT household_id, SUM(qty) AS qty FROM lots WHERE product_id=? GROUP BY household_id", (pid,))):
+        log(c, "delete", f"-{r['qty']:g} {name}", pid, None, r["qty"], household_id=r["household_id"])
 
 
 def on_household_before_delete(c, hid, move_to):

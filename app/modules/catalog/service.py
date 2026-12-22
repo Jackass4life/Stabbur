@@ -87,9 +87,12 @@ def patch(c, pid: int, data: dict) -> None:
 
 
 def delete(c, pid: int) -> None:
-    if c.execute("DELETE FROM products WHERE id=?", (pid,)).rowcount == 0:
+    r = c.execute("SELECT name FROM products WHERE id=?", (pid,)).fetchone()
+    if not r:
         raise NotFound("Vare findes ikke")
-    log(c, "delete", f"Vare {pid} slettet", product_id=pid)
+    registry.emit("product.before_delete", c, pid)     # lageret noterer, hvad der ryger med
+    c.execute("DELETE FROM products WHERE id=?", (pid,))
+    log(c, "delete", f"Slettet fra varekartoteket: {r['name']}", product_id=pid)
 
 
 def block_item_delete(c, item_id: int) -> None:

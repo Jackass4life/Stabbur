@@ -13,10 +13,11 @@ CREATE TABLE IF NOT EXISTS events (
 """
 
 
-def log(c, kind: str, text: str, product_id=None, lot_id=None, qty=None) -> None:
+def log(c, kind: str, text: str, product_id=None, lot_id=None, qty=None, household_id=None) -> None:
+    """household_id angives kun, når hændelsen sker i en anden husstand end den valgte."""
     global _writes
     c.execute("INSERT INTO events(kind,product_id,lot_id,qty,text,username,household_id) VALUES(?,?,?,?,?,?,?)",
-              (kind, product_id, lot_id, qty, text, context.username(), context.household()))
+              (kind, product_id, lot_id, qty, text, context.username(), household_id or context.household()))
     _writes += 1
     if _writes % 500 == 0:
         prune(c)
