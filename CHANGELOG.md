@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Rettet
+- Ret af en vare bevarer indhold pr. stk for varer med enheden stk (#7).
+- En stregkodescanner virker, selv om et informationspanel eller Tilføj vare er åbent (#7).
+- Tastatur og skærmlæser flyttes med ind i nye paneler (#7).
+
 ### Ændret
 - Nyt design til telefon og tablet: menu i bunden eller i siden, stor **Tilføj vare**-knap, kort hjemmeskærm og en side pr. kategori.
 - Login har en knap.

@@ -36,7 +36,10 @@ export function toast(text, isErr = false) {
 export const ok = (t) => toast(t);
 export const err = (t) => toast(t, true);
 
-export function sheet(html) { $('#sheetbody').innerHTML = html; $('#sheet').hidden = false; }
+export function sheet(html) {
+  $('#sheetbody').innerHTML = html; $('#sheet').hidden = false;
+  $('.sheet-card').focus({ preventScroll: true });     // tastatur og skærmlæser følger med ind i panelet
+}
 export function closeSheet() { $('#sheet').hidden = true; }
 
 /** Farvetone for en procent: ok / warn / crit / bad (ikke købt) / none (uden mål). */

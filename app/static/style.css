@@ -169,6 +169,7 @@ section.grp { margin-top: 26px; }
 }
 
 /* formularer i paneler */
+.sheet-card:focus { outline: 0; }
 .sheet-card > .close { float: right; }
 .sheet h2 + p { margin: 0 4px; }
 .form { display: grid; gap: 14px; margin-top: 14px; }
