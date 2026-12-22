@@ -1,0 +1,35 @@
+# Kør uden Docker (sparer Docker-dæmonens ~80-120 MB RAM). Installeres af deploy/install.sh.
+[Unit]
+Description=Stabbur
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=stabbur
+Group=stabbur
+WorkingDirectory=/opt/stabbur
+EnvironmentFile=-/etc/stabbur.env
+Environment=DB_PATH=/var/lib/stabbur/stabbur.db TZ=Europe/Copenhagen MALLOC_ARENA_MAX=2 PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/stabbur/venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8080 --proxy-headers --workers 1 \
+          --no-access-log --timeout-keep-alive 5 --limit-concurrency 64 --backlog 128
+Restart=on-failure
+RestartSec=3
+
+# Ressourcer
+MemoryMax=256M
+MemorySwapMax=0
+CPUQuota=100%
+TasksMax=64
+
+# Hærdning
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ReadWritePaths=/var/lib/stabbur
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

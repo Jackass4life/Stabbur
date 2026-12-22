@@ -1,0 +1,62 @@
+{
+  "_kilde": "Tjekliste 'Dit hjemmeberedskab' + Fødevarestyrelsens forslag til en person i tre døgn (folderen Forberedt på kriser). Mængder markeret 'eget skøn' er appens antagelser.",
+  "sections": [
+    "Drikkevand", "Mad", "Hygiejne og toilet", "Varme", "Nødstrøm og lys",
+    "Medicin og førstehjælp", "Dyr", "Betaling", "Kommunikation", "Særlige behov"
+  ],
+  "items": [
+    {"s": "Drikkevand", "n": "Drikkevand", "u": "L", "k": "stock", "ppd": 3, "e": 1, "src": "3 liter pr. person pr. døgn"},
+    {"s": "Drikkevand", "n": "Vand til dyr", "u": "L", "k": "stock", "e": 1, "o": 1, "src": "Husk vand til dyr. Sæt eget mål"},
+
+    {"s": "Mad", "n": "Knækbrød", "u": "g", "k": "stock", "ppd": 166.667, "e": 1, "src": "Fødevarestyrelsen: ca. 500 g pr. person/3 døgn (ca. 2 pakker)"},
+    {"s": "Mad", "n": "Konserves kød/fisk", "u": "g", "k": "stock", "ppd": 100, "e": 1, "src": "Fødevarestyrelsen: ca. 300 g (ca. 3 dåser fisk)"},
+    {"s": "Mad", "n": "Konserves bælgfrugter", "u": "g", "k": "stock", "ppd": 100, "e": 1, "src": "Fødevarestyrelsen: ca. 300 g (1-2 dåser)"},
+    {"s": "Mad", "n": "Konserves grøntsager", "u": "g", "k": "stock", "ppd": 500, "e": 1, "src": "Fødevarestyrelsen: ca. 1,5 kg (3-4 dåser)"},
+    {"s": "Mad", "n": "Pasta/couscous", "u": "g", "k": "stock", "ppd": 166.667, "e": 1, "src": "Fødevarestyrelsen: ca. 500 g (ca. 1 pakke)"},
+    {"s": "Mad", "n": "Gryn", "u": "g", "k": "stock", "ppd": 166.667, "e": 1, "src": "Fødevarestyrelsen: ca. 500 g (1/2 pakke havregryn)"},
+    {"s": "Mad", "n": "Nødder/peanutbutter", "u": "g", "k": "stock", "ppd": 33.333, "e": 1, "src": "Fødevarestyrelsen: ca. 100 g (en lille pose)"},
+    {"s": "Mad", "n": "Planteolie/pesto", "u": "stk", "k": "stock", "f": 1, "e": 1, "src": "Fødevarestyrelsen nævner ingen mængde; 1 pr. husstand er eget skøn"},
+    {"s": "Mad", "n": "Tørret frugt/syltetøj/honning", "u": "stk", "k": "stock", "f": 1, "e": 1, "src": "Fødevarestyrelsen: lidt; 1 pr. husstand er eget skøn"},
+    {"s": "Mad", "n": "Mælkepulver/langtidsholdbar mælk", "u": "stk", "k": "stock", "e": 1, "o": 1, "src": "Fødevarestyrelsen: eventuelt"},
+    {"s": "Mad", "n": "Chokolade/kiks", "u": "stk", "k": "stock", "e": 1, "o": 1, "src": "Kan også være en del af beredskabet"},
+    {"s": "Mad", "n": "Kogemulighed uden strøm", "u": "", "k": "check", "src": "F.eks. stormkøkken eller grill — kun udendørs (risiko for kulilteforgiftning)"},
+
+    {"s": "Hygiejne og toilet", "n": "Toiletpapir", "u": "rl", "k": "stock", "ppd": 0.5, "e": 0, "src": "Mængde er eget skøn"},
+    {"s": "Hygiejne og toilet", "n": "Håndsprit", "u": "stk", "k": "stock", "f": 1, "e": 1, "src": "Håndsdesinfektion"},
+    {"s": "Hygiejne og toilet", "n": "Vådservietter", "u": "pk", "k": "stock", "f": 1, "e": 0, "src": "Tjeklisten"},
+    {"s": "Hygiejne og toilet", "n": "Bleer/bind/tamponer", "u": "pk", "k": "stock", "e": 0, "o": 1, "src": "Efter behov. Sæt eget mål"},
+    {"s": "Hygiejne og toilet", "n": "Affaldsposer til afføring", "u": "rl", "k": "stock", "f": 1, "e": 0, "src": "Solide poser — bruges hvis toilettet ikke kan skylle"},
+    {"s": "Hygiejne og toilet", "n": "Andre hygiejneartikler", "u": "", "k": "check", "src": "Andre nødvendige hygiejneartikler"},
+
+    {"s": "Varme", "n": "Tæpper og dyner", "u": "stk", "k": "stock", "pp": 1, "e": 0, "src": "1 pr. person er eget skøn"},
+    {"s": "Varme", "n": "Varmt tøj", "u": "", "k": "check", "src": "Tjeklisten"},
+
+    {"s": "Nødstrøm og lys", "n": "Powerbank/batteripakke", "u": "stk", "k": "stock", "f": 1, "e": 0, "src": "Tjeklisten"},
+    {"s": "Nødstrøm og lys", "n": "Lommelygte", "u": "stk", "k": "stock", "f": 1, "e": 0, "src": "Tjeklisten"},
+    {"s": "Nødstrøm og lys", "n": "Ekstra batterier", "u": "stk", "k": "stock", "f": 8, "e": 1, "src": "Antal er eget skøn"},
+    {"s": "Nødstrøm og lys", "n": "Stearinlys og tændstikker", "u": "pk", "k": "stock", "e": 0, "o": 1, "src": "Eventuelt"},
+
+    {"s": "Medicin og førstehjælp", "n": "Fast medicin til 7 døgn", "u": "", "k": "check", "src": "Bruger du medicin regelmæssigt, skal du have til syv døgn"},
+    {"s": "Medicin og førstehjælp", "n": "Nødvendige plejeartikler", "u": "", "k": "check", "src": "Tjeklisten"},
+    {"s": "Medicin og førstehjælp", "n": "Førstehjælpskasse", "u": "stk", "k": "stock", "f": 1, "e": 1, "src": "Tjeklisten"},
+    {"s": "Medicin og førstehjælp", "n": "Jodtabletter", "u": "pk", "k": "stock", "e": 1, "o": 1, "src": "Til personer under 40 år samt gravide og ammende. Sæt eget mål"},
+
+    {"s": "Dyr", "n": "Dyrefoder", "u": "g", "k": "stock", "e": 1, "o": 1, "src": "Mad og vand til dyr. Sæt eget mål"},
+    {"s": "Dyr", "n": "Medicin og andet til dyr", "u": "", "k": "check", "o": 1, "src": "Eventuel nødvendig medicin og andre produkter"},
+
+    {"s": "Betaling", "n": "Kontanter", "u": "kr", "k": "stock", "pp": 250, "e": 0, "src": "Mønter og små sedler, f.eks. 250 kr. pr. person"},
+    {"s": "Betaling", "n": "To betalingskort af forskellige mærker", "u": "", "k": "check", "src": "F.eks. Dankort og Visa/Mastercard"},
+    {"s": "Betaling", "n": "Pinkoder husket", "u": "", "k": "check", "src": "Offline-kortbetaling kræver de fleste steder pinkode"},
+    {"s": "Betaling", "n": "Betalingsløsning på telefonen", "u": "", "k": "check", "src": "Til kontooverførsler, f.eks. mobilbank"},
+
+    {"s": "Kommunikation", "n": "FM-radio", "u": "stk", "k": "stock", "f": 1, "e": 0, "src": "Med batterier, håndsving eller solceller — alternativt bilradio"},
+    {"s": "Kommunikation", "n": "Liste med vigtige telefonnumre", "u": "", "k": "check", "src": "På papir"},
+    {"s": "Kommunikation", "n": "Aftaler med dine nærmeste", "u": "", "k": "check", "src": "Hvilke planer I har, og hvordan I hjælper hinanden"},
+
+    {"s": "Særlige behov", "n": "Hvem kan hjælpe, og hvem kan jeg hjælpe", "u": "", "k": "check", "src": "Overvej hvem du selv kan hjælpe, og hvem du kan få hjælp fra"},
+    {"s": "Særlige behov", "n": "Børn, ældre eller andre i omgangskredsen", "u": "", "k": "check", "src": "Har nogen brug for hjælp?"},
+    {"s": "Særlige behov", "n": "Nogen med svært ved at modtage information", "u": "", "k": "check", "src": "Kender du nogen, der har svært ved at modtage eller forstå information fra myndighederne?"},
+    {"s": "Særlige behov", "n": "Udsat område", "u": "", "k": "check", "src": "Bor du i et område udsat for f.eks. oversvømmelser?"},
+    {"s": "Særlige behov", "n": "Plan hvis transport afbrydes", "u": "", "k": "check", "src": "Hvad gør I, hvis de normale transportmuligheder afbrydes?"}
+  ]
+}

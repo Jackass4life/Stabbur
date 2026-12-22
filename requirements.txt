@@ -1,0 +1,9 @@
+fastapi>=0.115,<1
+uvicorn>=0.32,<1
+# Hurtig event-loop og HTTP-parser (mindre CPU pr. forespørgsel). Uden [standard]: ingen watchfiles/websockets/pyyaml.
+uvloop>=0.19; sys_platform != "win32"
+httptools>=0.6
+# Hurtig JSON (valgfri: appen falder tilbage til stdlib json)
+orjson>=3.9
+# PDF til nødprint
+fpdf2>=2.8,<3
