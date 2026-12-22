@@ -95,10 +95,12 @@ module = Module(
 ```js
 export default function register(app) {
   app.command('navn', { aliases, help, run(args), match?(args) });
-  app.view('navn', async (screen, status) => html);
-  app.overview(order, (status) => html);     // kort på oversigten
+  app.view('navn', async (screen, status) => html, { title, tab });  // title = stor overskrift, tab = markeret menupunkt
+  app.tab(order, { view, label, icon });     // punkt i menuen (tabbar/sidebar)
+  app.primaryAction({ label, action });      // den store knap i menuen
+  app.overview(order, (status) => html, kol); // kort på hjemmeskærmen, kolonne 0 eller 1
   app.settings(order, (status) => html);     // sektion under Indstillinger
-  app.dataRow(order, (status) => html);      // række i Indstillinger → Data
+  app.dataRow(order, (status) => html);      // række under Mere
   app.header(order, (status) => html);       // del af linjen under titlen
   app.suggest((tekst) => [{ k, d, fill, submit }]);
   app.action('navn', (element) => …);        // data-act="navn"

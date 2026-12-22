@@ -23,7 +23,7 @@ export default function register(app) {
     }
     const sub = x.pct === null
       ? (x.have > 0 ? `${amt(x.have, x.unit)} · valgfri` : 'Valgfri · sæt mål med “mål”')
-      : `${amt(x.have, x.unit)} af ${amt(x.target, x.unit)}${x.days_covered !== null ? ` · ${num(x.days_covered)} døgn` : ''}${x.expired > 0 ? ` · ${amt(x.expired, x.unit)} udløbet` : ''}`;
+      : `${amt(x.have, x.unit)} af ${amt(x.target, x.unit)}${x.expired > 0 ? ` · ${amt(x.expired, x.unit)} udløbet` : ''}`;
     const right = x.pct === null ? '—' : x.pct >= 100 ? '<span class="tick on"></span>'
       : `<span class="mini"><i class="b-${t}" style="width:${Math.max(x.pct, 3)}%"></i></span><span class="c-${t}">${x.have <= 0 ? 'Mangler' : x.pct + '%'}</span>`;
     return `<div class="row" data-act="punkt" data-id="${x.id}"><div class="t"><div class="n">${esc(x.name)}</div><div class="s">${esc(sub)}</div></div><div class="r">${right}</div></div>`;
@@ -62,42 +62,52 @@ export default function register(app) {
       app.err('Ukendt punkt — vælg fra listen');
     }
   }
-  app.services.checklist = { findItem, pickItem, showItem, itemRow };
+  const LOOK = {                       // sektion → [ikon, farve, kort navn]
+    Drikkevand: ['water', '#0a7aff', 'Vand'], Mad: ['food', '#b25000'], 'Hygiejne og toilet': ['soap', '#5e5ce6', 'Hygiejne'],
+    Varme: ['heat', '#d70015'], 'Nødstrøm og lys': ['power', '#8a6100', 'Strøm og lys'], 'Medicin og førstehjælp': ['med', '#c41e58', 'Medicin'],
+    Dyr: ['pet', '#8e5a2b'], Betaling: ['card', '#248a3d'], Kommunikation: ['radio', '#00708a'], 'Særlige behov': ['person', '#636366'],
+  };
+  function categories() {
+    return [...new Set(items().map((x) => x.section))].map((sec) => {
+      const [ic, color, name = sec] = Object.hasOwn(LOOK, sec) ? LOOK[sec] : ['box', '#636366'];   // egne sektioner kan hedde hvad som helst
+      const req = items().filter((x) => x.section === sec && x.pct !== null && !(x.optional && x.kind === 'check'));
+      const done = req.filter((x) => x.pct >= 100).length, p = sectionPct(req);
+      const bar = p === null ? '' : `<span class="mini"><i class="b-${p >= 100 ? 'ok' : p >= 60 ? 'warn' : 'crit'}" style="width:${p}%"></i></span>`;
+      const val = !req.length ? '—' : done === req.length ? 'Klar' : `${done} af ${req.length}`;
+      return `<button type="button" class="row" data-go="kategori" data-args="${esc(JSON.stringify({ sec }))}"><span class="badge" style="background:${color}">${UI.icon(ic)}</span>
+        <span class="t"><span class="n">${esc(name)}</span></span><span class="r">${bar}<span class="val">${val}</span> ›</span></button>`;
+    }).join('');
+  }
+  app.services.checklist = { findItem, pickItem, showItem, itemRow, categories };
 
-  // ---------- header, oversigt, visninger ----------
-  app.header(20, (st) => F.people(st.settings) ? esc(F.people(st.settings)) + ` · ${st.settings.days} døgn` : '');
-
+  // ---------- oversigt og visninger ----------
   app.overview(10, (st) => {
     const s = st.settings, r = st.readiness, miss = missingList();
-    const headline = r.pct >= 100 ? `Klar til ${s.days} døgn` : `${r.done} af ${r.total} punkter er klar`;
-    const al = st.alerts ? `<p>${st.alerts.length ? `${plural(st.alerts.length, 'parti', 'partier')} udløber inden for ${s.warn_days} dage` : `Intet udløber inden for ${s.warn_days} dage`}</p>` : '';
-    return `<div class="card hero">${UI.ring(r.pct)}<div><h3>${esc(headline)}</h3>
-      <p>${esc([s.household, F.people(s)].filter(Boolean).join(' · '))}</p>
-      <p>${miss.filter((x) => x.kind === 'stock').length} varer mangler · ${miss.filter((x) => x.kind === 'check').length} punkter ikke afkrydset</p>${al}</div></div>`;
+    return `<div class="card hero">${UI.ring(r.pct)}<div><h3>${r.pct >= 100 ? 'Klar til ' : ''}${s.days} døgn</h3>
+      <p>${esc(F.people(s))}</p>
+      <button type="button" class="txtbtn strong" data-go="mangler">${miss.length ? `${miss.length} mangler ›` : 'Alt er på plads ›'}</button></div></div>`;
   });
-  app.overview(30, () => {
-    const next = missingList().filter((x) => x.kind === 'stock').slice(0, 5);
-    if (!next.length) return '';
-    return `<section class="grp"><div class="gh"><h2>Næste indkøb</h2><span data-go="mangler" style="color:var(--blue);cursor:pointer">Vis alle</span></div>
-      <div class="card">${next.map((x) => `<div class="row" data-act="punkt" data-id="${x.id}"><div class="t"><div class="n">${esc(x.name)}</div>
-      <div class="s">${esc(x.section)}</div></div><div class="r"><span class="c-${UI.tone(x.pct, x.have)}">${x.have <= 0 ? 'Ikke købt' : esc(amt(x.missing, x.unit)) + ' mangler'}</span></div></div>`).join('')}</div></section>`;
-  });
-  app.overview(40, () => [...new Set(items().map((x) => x.section))].map((sec) => {
-    const list = items().filter((x) => x.section === sec), p = sectionPct(list);
-    return UI.section(sec, list.map(itemRow).join(''), p === null ? '' : p + '%',
-      sec === 'Mad' ? 'Mængderne er Fødevarestyrelsens forslag pr. person til tre døgn og skaleres med personer og døgn. Kog aldrig med grill eller stormkøkken indendørs.' : '');
-  }).join(''));
-  app.overview(95, () => `<div class="card note"><h3>Har du brug for ekstra støtte?</h3>
-    <p>Lever du med sygdom eller handicap, er afhængig af medicin, behandling, hjælpemidler eller hjælp i hverdagen, er myndighederne særligt forpligtet. Får du kritisk hjælp fra kommune eller region – f.eks. strømdrevet medicinsk udstyr, hjemmepleje eller madlevering – planlægger de, hvordan hjælpen fortsætter under en krise. Mindre kritiske opgaver kan blive skåret ned, og dem med størst behov hjælpes først.</p></div>
-    <div class="foot">Målene bygger på tjeklisten “Dit hjemmeberedskab” og Fødevarestyrelsens forslag. Punkter mærket eget skøn er appens antagelser og kan ændres med ${UI.kbd('mål')}. Skriv ${UI.kbd('hjælp')} for kommandoer.</div>`);
+  app.overview(30, () => `<div class="card">${categories()}</div>`, 1);
 
-  app.view('mangler', (_s, st) => {
+  app.view('kategori', (s) => {
+    const list = items().filter((x) => x.section === s.sec);
+    return UI.back('Lager', 'lager') + `<div class="gh"><h2>${esc(s.sec)}</h2></div><div class="card">${list.map(itemRow).join('')}</div>` +
+      (s.sec === 'Mad' ? '<div class="foot">Kog aldrig indendørs på grill eller stormkøkken.</div>' : '');
+  }, { tab: 'lager' });
+
+  app.view('mangler', () => {
     const m = missingList(), stock = m.filter((x) => x.kind === 'stock'), chk = m.filter((x) => x.kind === 'check');
-    return UI.back() + `<div class="gh"><h2>Indkøbsliste</h2><span>${esc(F.people(st.settings))} · ${st.settings.days} døgn</span></div>
-      <div class="card">${stock.length ? stock.map((x) => `<div class="row" data-act="punkt" data-id="${x.id}"><div class="t"><div class="n">${esc(x.name)}</div><div class="s">${esc(x.section)} · har ${esc(amt(x.have, x.unit))}</div></div>
-        <div class="r"><span class="c-${UI.tone(x.pct, x.have)}">${esc(amt(x.missing, x.unit))}</span></div></div>`).join('') : UI.empty('Alle varer er på plads')}</div>` +
-      (chk.length ? UI.section('Mangler at blive afkrydset', chk.map(itemRow).join(''), chk.length) : '');
-  });
+    return `<div class="card">${stock.length ? stock.map((x) => `<div class="row" data-act="punkt" data-id="${x.id}"><div class="t"><div class="n">${esc(x.name)}</div></div>
+        <div class="r"><span class="c-${UI.tone(x.pct, x.have)}">${esc(amt(x.missing, x.unit))}</span> ›</div></div>`).join('') : UI.empty('Alle varer er på plads')}</div>` +
+      (chk.length ? UI.section('Tjek', chk.map(itemRow).join('')) : '');
+  }, { title: 'Indkøb', tab: 'mangler' });
+  app.tab(30, { view: 'mangler', label: 'Indkøb', icon: 'cart' });
+
+  const help = (title, ...ps) => app.sheet(`<h2>${title}</h2>${ps.map((p) => `<p>${p}</p>`).join('')}`);
+  app.action('om-maal', () => help('Om målene', 'Målene bygger på tjeklisten “Dit hjemmeberedskab” og Fødevarestyrelsens forslag pr. person til tre døgn. De skaleres med personer og døgn. Punkter mærket eget skøn er appens antagelser og kan ændres.'));
+  app.action('stoette', () => help('Ekstra støtte', 'Lever du med sygdom eller handicap, er afhængig af medicin, behandling, hjælpemidler eller hjælp i hverdagen, er myndighederne særligt forpligtet.', 'Får du kritisk hjælp fra kommune eller region – f.eks. strømdrevet medicinsk udstyr, hjemmepleje eller madlevering – planlægger de, hvordan hjælpen fortsætter under en krise. Mindre kritiske opgaver kan blive skåret ned, og dem med størst behov hjælpes først.'));
+  const helpRow = (label, act) => `<button type="button" class="row" data-act="${act}"><span class="t"><span class="n">${label}</span></span><span class="r">›</span></button>`;
+  app.dataRow(60, () => helpRow('Om målene', 'om-maal') + helpRow('Ekstra støtte', 'stoette'));
 
   app.action('punkt', (el) => showItem(el.dataset.id));
   app.action('tjek', (el) => toggleCheck(+el.dataset.id));

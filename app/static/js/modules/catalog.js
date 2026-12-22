@@ -43,12 +43,12 @@ export default function register(app) {
 
   app.view('varer', async (s) => {
     const ps = await api('/products?q=' + encodeURIComponent(s.q || ''));
-    return UI.back() + `<div class="gh"><h2>Varekartotek</h2><span>${ps.length} ${ps.length === 1 ? 'vare' : 'varer'}</span></div>
+    return UI.back('Mere', 'mere') + `<div class="gh"><h2>Varekartotek</h2><span>${ps.length} ${ps.length === 1 ? 'vare' : 'varer'}</span></div>
       <div class="card">${ps.length ? ps.map((p) => `<div class="row" data-fill="ret #${p.id} "><div class="t"><div class="n">${esc(p.name)}</div>
         <div class="s">#${p.id} · ${esc(p.item)} · ${esc(amt(p.amount, p.unit))}/stk${p.barcode ? ' · ' + esc(p.barcode) : ''}${p.shelf_days ? ' · holdbar ' + p.shelf_days + ' d' : ''}</div></div>
         <div class="r">${num(p.stock)} stk${p.stock_all > p.stock ? ` <span class="sec">(${num(p.stock_all)} i alt)</span>` : ''} ›</div></div>`).join('') : UI.empty('Ingen varer endnu')}</div>
       <div class="foot">Tryk for at rette: ${UI.kbd('navn=')} ${UI.kbd('punkt=')} ${UI.kbd('indhold=')} ${UI.kbd('holdbar=')} ${UI.kbd('stregkode=')}. Slet med ${UI.kbd('slet #id')}.</div>`;
-  });
+  }, { tab: 'mere' });
 
   const isProduct = (a) => /^#\d+$/.test(a[0] || '');
   app.command('varer', { aliases: ['produkter'], help: 'Varekartotek: varer [søgning]', run: async (a) => app.go('varer', { q: a.join(' ') }) });

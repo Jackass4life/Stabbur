@@ -4,7 +4,7 @@ export default function register(app) {
   const { esc, num, NONE, plural } = F;
   const { store } = app;
   let mode = store.get('mode', 'tilføj');            // en bar stregkode: tilføj | hurtig | brug | info
-  let camStop = null;
+  let camStop = null, camRun = 0;                     // camRun skifter ved stop, så en igangværende start opgiver
 
   const loc = () => app.services.locations;           // valgfrit modul
   const lotTone = (st) => ({ expired: 'bad', critical: 'crit', warning: 'warn', ok: 'ok', none: 'none' }[st]);
@@ -94,27 +94,36 @@ export default function register(app) {
   app.fallback = (line) => app.go('lager', { q: line });          // fritekst = søgning i lageret
 
   // ---------- kamera ----------
-  async function startCam() {
-    if (camStop) return;
+  /** add: scanningen kommer fra "Tilføj vare" og tilføjer altid, uanset den valgte scanningstilstand. */
+  async function startCam(add = false) {
+    stopCam();
     if (!window.isSecureContext || !navigator.mediaDevices) return app.err('Kameraet kræver HTTPS. Brug en stregkodescanner, eller kør appen bag en TLS-proxy.');
     let box = UI.$('#cam');
     if (!box) { box = document.createElement('div'); box.id = 'cam'; box.innerHTML = '<video playsinline muted></video>'; UI.$('#bar').appendChild(box); }
     const video = box.querySelector('video'); box.hidden = false;
-    const done = (code) => { stopCam(); scanned(code).catch(app.handleErr); };
+    app.openCmd();
+    const run = ++camRun, cancelled = () => run !== camRun;
+    const done = (code) => { stopCam(); (add ? addFlow([code]) : scanned(code)).catch(app.handleErr).finally(app.idleCmd); };
+    let stream;
+    const release = () => stream?.getTracks().forEach((t) => t.stop());
     try {
-      if ('BarcodeDetector' in window) {
+      const native = 'BarcodeDetector' in window;
+      if (!native && !(await loadZXing())) throw new Error('ingen stregkodemotor');
+      if (cancelled()) return;
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      if (cancelled()) return release();
+      if (native) {
         const det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf'] });
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        camStop = release;
         video.srcObject = stream; await video.play();
-        let live = true; camStop = () => { live = false; stream.getTracks().forEach((t) => t.stop()); };
-        const tick = async () => { if (!live) return; try { const b = await det.detect(video); if (b.length) return done(b[0].rawValue); } catch { /* næste */ } setTimeout(tick, 150); };
+        const tick = async () => { if (cancelled()) return; try { const b = await det.detect(video); if (b.length && !cancelled()) return done(b[0].rawValue); } catch { /* næste */ } setTimeout(tick, 150); };
         tick();
-      } else if (await loadZXing()) {
-        const reader = new ZXing.BrowserMultiFormatReader(); camStop = () => reader.reset();
-        reader.decodeFromConstraints({ video: { facingMode: 'environment' } }, video, (res) => { if (res) done(res.getText()); });
-      } else throw new Error('ingen stregkodemotor');
-      app.toast('Hold stregkoden foran kameraet · skriv stop for at lukke');
-    } catch (e) { stopCam(); app.err('Kamera: ' + e.message); }
+      } else {
+        const reader = new ZXing.BrowserMultiFormatReader(); camStop = () => { reader.reset(); release(); };
+        await reader.decodeFromStream(stream, video, (res) => { if (res && !cancelled()) done(res.getText()); });
+      }
+      if (!cancelled()) app.toast('Hold stregkoden foran kameraet · tryk Luk for at stoppe');
+    } catch (e) { release(); if (!cancelled()) { stopCam(); app.err('Kamera: ' + e.message); } }
   }
   /** ZXing (~400 kB) hentes først, når kameraet bruges i en browser uden indbygget BarcodeDetector. */
   function loadZXing() {
@@ -125,8 +134,22 @@ export default function register(app) {
       document.head.appendChild(s);
     });
   }
-  function stopCam() { if (camStop) { camStop(); camStop = null; } const b = UI.$('#cam'); if (b) b.hidden = true; }
+  function stopCam() { camRun++; if (camStop) { camStop(); camStop = null; } const b = UI.$('#cam'); if (b) b.hidden = true; }
   app.on('logout', stopCam);
+  document.addEventListener('cmdclose', stopCam);
+
+  // ---------- menu ----------
+  app.tab(20, { view: 'lager', label: 'Lager', icon: 'box' });
+  app.primaryAction({ action: 'tilfoj', label: 'Tilføj vare' });
+  app.action('tilfoj', () => app.sheet(`<h2>Tilføj vare</h2><div class="choices">
+    <button type="button" class="btn" data-act="tilfoj-scan">${UI.icon('scan')}Scan</button>
+    <button type="button" class="btn alt" data-act="tilfoj-navn">${UI.icon('box')}Skriv navn</button></div>`));
+  app.action('tilfoj-scan', () => { UI.closeSheet(); return app.run('scan tilføj'); });
+  app.action('tilfoj-navn', () => { UI.closeSheet(); return app.run('tilføj'); });
+  app.overview(40, (st) => {
+    const l = (st.alerts || []).slice(0, 4);
+    return l.length ? `<div class="wide-only">${UI.section('Udløber først', l.map((x) => lotRow(x)).join(''))}</div>` : '';
+  }, 1);
 
   // ---------- oversigt og visninger ----------
   app.on('status', (st) => {
@@ -134,35 +157,42 @@ export default function register(app) {
     document.title = (n ? `(${n}) ` : '') + 'Stabbur';
     UI.$('#modechip').textContent = 'scan: ' + mode;
   });
-  app.overview(15, (st) => {
+  app.overview(11, (st) => {
     const s = st.settings, c = st.counts;
     const tile = (v, label, cls) => `<div class="tile ${v ? '' : 'zero'}" data-go="udløb"><b class="${v ? cls : ''}">${v}</b><span>${label}</span></div>`;
-    return `<div class="tiles">${tile(c.expired, 'Udløbet', 'c-bad')}${tile(c.critical, `Inden for ${s.crit_days} dage`, 'c-crit')}${tile(c.warning, `Inden for ${s.warn_days} dage`, 'c-warn')}</div>`;
+    return `<div class="tiles">${tile(c.expired, 'Udløbet', 'c-bad')}${tile(c.critical, `${s.crit_days} dage`, 'c-crit')}${tile(c.warning, `${s.warn_days} dage`, 'c-warn')}</div>`;
   });
 
   app.view('lager', async (s) => {
+    const search = `<form data-search="lager" role="search"><input class="search" name="q" type="search" enterkeyhint="search" placeholder="Søg" aria-label="Søg i lageret" value="${esc(s.q || '')}"></form>`;
+    if (!s.q && !s.all && s.loc === undefined) {
+      const cats = app.services.checklist?.categories() || '';
+      return search + (cats ? `<div class="card">${cats}</div>` : '') + `<div class="card gap">
+        ${UI.goRow('Alle varer', 'box', '#636366', 'lager', '', { all: true })}
+        ${loc() ? UI.goRow('Placeringer', 'pin', '#248a3d', 'steder') : ''}</div>`;
+    }
     const params = { q: s.q || '' }; if (s.loc !== undefined) params.location_id = s.loc;
     const lots = await api('/lots?' + new URLSearchParams(params));
     const secs = [...new Set(lots.map((l) => l.section))];
     const L = s.loc ? loc()?.byId(s.loc) : null;
-    const title = s.loc === 0 ? 'Uden placering' : L ? L.path : s.q ? 'Søgning: ' + s.q : 'Lager';
-    return (s.loc !== undefined ? UI.back('Placeringer', 'steder') : UI.back()) +
-      `<div class="gh"><h2>${esc(title)}</h2><span>${plural(lots.length, 'parti', 'partier')}</span></div>` + (L ? loc().actions(L) : '') +
+    const title = s.loc === 0 ? 'Uden placering' : L ? L.path : s.q ? s.q : 'Alle varer';
+    return (s.loc !== undefined ? UI.back('Placeringer', 'steder') : UI.back('Lager', 'lager') + search) +
+      `<div class="gh"><h2>${esc(title)}</h2><span>${lots.length}</span></div>` + (L ? loc().actions(L) : '') +
       (lots.length ? secs.map((sec) => UI.section(sec, lots.filter((l) => l.section === sec).map((l) => lotRow(l)).join(''))).join('') : `<div class="card">${UI.empty('Intet fundet')}</div>`);
-  });
+  }, { tab: 'lager', title: 'Lager' });
   app.view('udløb', (s, st) => {
     const lim = s.lim ?? st.settings.warn_days, l = st.alerts.filter((x) => x.days_left <= lim);
     return UI.back() + `<div class="gh"><h2>Udløber inden for ${lim} dage</h2><span>${l.length}</span></div>
       <div class="card">${l.length ? l.map((x) => lotRow(x)).join('') : UI.empty('Intet udløber inden for perioden')}</div>
-      <div class="foot">Brug de ældste først: ${UI.kbd('b <vare> <antal>')} trækker altid fra partiet med den tidligste dato.</div>`;
-  });
+`;
+  }, { tab: 'oversigt' });
 
   // ---------- kommandoer ----------
   app.command('tilføj', { aliases: ['t', 'add', '+'], help: 'Tilføj vare: t <stregkode|navn> [antal] [dato] [@sted]', run: (a) => addFlow(a) });
   app.command('brug', { aliases: ['b', 'use', '-'], help: 'Brug vare: b <stregkode|navn|L12> [antal]', run: useFlow });
   app.command('lager', { aliases: ['vis', 'ls', 'v'], help: 'Hele lageret, eller søg: lager <tekst>', run: async (a) => app.go('lager', { q: a.join(' ') }) });
   app.command('udløb', { aliases: ['u', 'exp'], help: 'Udløber snart: udløb [dage]', run: async (a) => app.go('udløb', { lim: a[0] ? +a[0] : undefined }) });
-  app.command('scan', { aliases: ['kamera'], help: 'Start kamerascanner (kræver HTTPS)', run: startCam });
+  app.command('scan', { aliases: ['kamera'], help: 'Start kamerascanner (kræver HTTPS)', run: (a) => startCam(a[0] === 'tilføj') });
   app.command('stop', { help: 'Stop kamera', run: async () => stopCam() });
   app.command('tilstand', { aliases: ['mode'], help: 'Hvad en scanning gør: tilføj | hurtig | brug | info', run: async (args) => {
     const m = { tilføj: 'tilføj', add: 'tilføj', hurtig: 'hurtig', brug: 'brug', use: 'brug', info: 'info' }[(args[0] || '').toLowerCase()];

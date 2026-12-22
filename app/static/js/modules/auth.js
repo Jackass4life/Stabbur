@@ -5,18 +5,21 @@ export default function register(app) {
   const { $ } = UI;
 
   function showAuth(setup) {
-    UI.closeSheet(); app.cancelAsk(); app.emit('logout');
-    $('#bar').hidden = true; $('#who').textContent = '';
-    $('#sub').textContent = setup ? 'Første gang: opret administrator' : 'Log ind for at fortsætte';
+    UI.closeSheet(); app.closeCmd(); app.emit('logout');
+    document.body.classList.add('anon');
+    $('#nav').hidden = true; $('#who').hidden = true;
+    $('#title').textContent = 'Stabbur';
+    $('#sub').textContent = '';
     document.title = 'Stabbur';
-    $('#view').innerHTML = `<form id="auth" class="card auth" autocomplete="on">
-        <h3>${setup ? 'Opret den første bruger' : 'Log ind'}</h3>
-        <p class="sec">${setup ? 'Denne bruger bliver administrator og kan oprette flere brugere under Indstillinger.' : 'Brug dit brugernavn og din adgangskode.'}</p>
-        <label>Brugernavn<input id="au" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
-        <label>Adgangskode<input id="ap" name="password" type="password" autocomplete="${setup ? 'new-password' : 'current-password'}" required minlength="${setup ? 8 : 1}"></label>
-        ${setup ? '<label>Gentag adgangskode<input id="ap2" type="password" autocomplete="new-password" required></label>' : ''}
-        <p id="aerr" class="c-bad" hidden></p>
-        <p class="foot">Tryk Enter for at ${setup ? 'oprette' : 'logge ind'}.</p>
+    $('#view').innerHTML = `<form id="auth" class="auth" autocomplete="on">
+        ${setup ? '<p class="sec">Opret den første bruger. Den bliver administrator.</p>' : ''}
+        <div class="card fields">
+          <input id="au" name="username" aria-label="Brugernavn" placeholder="Brugernavn" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+          <input id="ap" name="password" type="password" aria-label="Adgangskode" placeholder="Adgangskode" autocomplete="${setup ? 'new-password' : 'current-password'}" required minlength="${setup ? 8 : 1}">
+          ${setup ? '<input id="ap2" type="password" aria-label="Gentag adgangskode" placeholder="Gentag adgangskode" autocomplete="new-password" required>' : ''}
+        </div>
+        <p id="aerr" class="c-bad" role="alert" hidden></p>
+        <button type="submit" class="btn">${setup ? 'Opret bruger' : 'Log ind'}</button>
       </form>`;
     const f = $('#auth');
     $('#au').focus();
@@ -33,7 +36,7 @@ export default function register(app) {
         await app.boot();
       } catch (x) { if (!(x instanceof app.Abort)) { ae.textContent = x.message; ae.hidden = false; $('#ap').select(); } }
     });
-    // Enter går til næste felt og sender fra det sidste (formularen har ingen knap)
+    // Enter går til næste felt og sender fra det sidste
     f.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return;
       e.preventDefault();
@@ -48,8 +51,8 @@ export default function register(app) {
     try { st = await api('/auth/state'); } catch (e) { $('#sub').textContent = 'Ingen forbindelse: ' + e.message; return; }
     if (!st.user) return showAuth(st.setup_needed);
     app.me = st.user;
-    $('#bar').hidden = false;
-    $('#who').textContent = app.me.username;
+    document.body.classList.remove('anon');
+    $('#who').hidden = false;
     app.screen = { v: 'oversigt' };
     await app.emit('login', app.me);
     await app.refresh();

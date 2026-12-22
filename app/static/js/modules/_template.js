@@ -5,7 +5,7 @@ export default function register(app) {
   const { api, F, UI } = app;
   const { esc } = F;
 
-  // Et kort på oversigten (order bestemmer placeringen: 10 ring, 15 lager, 30 indkøb, 40 tjekliste, 80 placeringer, 95 bund)
+  // Et kort på oversigten (order bestemmer rækkefølgen: 10 ring, 11 udløb, 12 nødprint, 30 kategorier, 40 udløber først)
   app.overview(50, (st) => (st.notes?.length
     ? UI.section('Noter', st.notes.map((n) => `<div class="row" data-fill="note slet ${n.id}"><div class="t"><div class="n">${esc(n.text)}</div></div></div>`).join(''))
     : ''));
@@ -25,6 +25,6 @@ export default function register(app) {
     await api('/notes', { method: 'POST', body: { text: a.join(' ') } }); await app.refresh(); app.ok('Note gemt');
   } });
 
-  // En række under Indstillinger → Data
+  // En række under Mere
   app.dataRow(60, () => UI.fillRow('Noter', '', 'noter'));
 }
