@@ -3,6 +3,31 @@ import { esc } from './format.js';
 
 export const $ = (s) => document.querySelector(s);
 
+const ICONS = {
+  home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+  box: '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',
+  cart: '<circle cx="9" cy="20" r="1.3"/><circle cx="18" cy="20" r="1.3"/><path d="M3 4h2l2.5 11h11L21 8H6"/>',
+  more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  scan: '<path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M8 8v8M11 8v8M14 8v8M16.5 8v8"/>',
+  water: '<path d="M12 3s7 7 7 12a7 7 0 01-14 0c0-5 7-12 7-12z"/>',
+  food: '<path d="M7 3v18M4 3v5a3 3 0 006 0V3M17 3c-2 1-3 4-3 8h3v10"/>',
+  soap: '<rect x="6" y="9" width="12" height="12" rx="3"/><path d="M10 9V5h5M10 15h4"/>',
+  heat: '<path d="M12 3c1 4 6 5 6 11a6 6 0 01-12 0c0-3 2-4 2-6 2 1 3 2 3 4 2-2 2-6 1-9z"/>',
+  power: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
+  med: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V4h6v3M12 10v7M8.5 13.5h7"/>',
+  pet: '<circle cx="6" cy="11" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="15" cy="6" r="2"/><circle cx="18" cy="11" r="2"/><path d="M12 12c-3 0-5 4-4 6s3 1 4 1 3 1 4-1-1-6-4-6z"/>',
+  card: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/>',
+  radio: '<rect x="3" y="9" width="18" height="11" rx="2"/><circle cx="8" cy="14.500" r="2.500"/><path d="M14 13h4M14 16h4M7 9l10-5"/>',
+  person: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+  pdf: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
+  pin: '<path d="M12 21s7-6 7-11a7 7 0 00-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.500"/>',
+};
+export const icon = (name) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ICONS.box}</svg>`;
+/** Række der fører videre til en visning. */
+export const goRow = (label, ic, color, go, value = '', args = null) =>
+  `<button type="button" class="row" data-go="${esc(go)}"${args ? ` data-args="${esc(JSON.stringify(args))}"` : ''}><span class="badge" style="background:${color}">${icon(ic)}</span><span class="t"><span class="n">${esc(label)}</span></span><span class="r">${esc(value)} ›</span></button>`;
+
 let toastT;
 export function toast(text, isErr = false) {
   const t = $('#toast'); t.textContent = text; t.className = 'toast' + (isErr ? ' err' : ''); t.hidden = false;

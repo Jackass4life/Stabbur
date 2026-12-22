@@ -2,31 +2,41 @@
 <html lang="da">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Stabbur">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <title>Stabbur</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<nav id="nav" class="nav" aria-label="Menu" hidden></nav>
+
 <div class="page">
   <header class="hd">
-    <div class="hdrow"><h1>Stabbur</h1><span id="who" class="who" title="Indstillinger"></span></div>
+    <div class="hdrow"><h1 id="title">Stabbur</h1><button type="button" id="who" class="who" aria-label="Mere" hidden></button></div>
     <p id="sub" class="sec">Indlæser…</p>
   </header>
 
-  <div class="bar" id="bar">
+  <main id="view"></main>
+</div>
+
+<div class="bar" id="bar" hidden>
+  <div class="barin">
     <div id="ask" class="ask" hidden></div>
-    <label class="field">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6"/><path d="M13 13l5 5"/></svg>
-      <input id="cmd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
-             enterkeyhint="go" placeholder="Scan, søg eller skriv en kommando" aria-label="Kommando">
-      <span id="modechip" class="chip"></span>
-    </label>
+    <div class="barrow">
+      <label class="field">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6"/><path d="M13 13l5 5"/></svg>
+        <input id="cmd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+               enterkeyhint="go" placeholder="Søg eller skriv en kommando" aria-label="Kommando">
+        <span id="modechip" class="chip"></span>
+      </label>
+      <button type="button" id="cmdok" class="txtbtn strong">OK</button>
+      <button type="button" id="cmdclose" class="txtbtn">Luk</button>
+    </div>
     <ul id="sugg" class="sugg" hidden></ul>
   </div>
-
-  <main id="view"></main>
 </div>
 
 <div id="toast" class="toast" role="status" hidden></div>

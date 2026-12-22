@@ -2,7 +2,7 @@
 
 Stabbur er det nordiske forrådshus, hvor maden lå sikkert vinteren over. Selvhostet lagerregistrering til hjemmeberedskab. Varer registreres med stregkode (USB/Bluetooth-scanner eller kamera), mængde, købsdato og udløbsdato. Appen viser varer, der nærmer sig udløb, og regner dækning ud mod et mål pr. kategori (personer × døgn), så det fremgår, hvad der mangler eller slet ikke er købt.
 
-Brugerfladen er en rolig oversigt i iOS-stil. Al registrering sker fra én kommandolinje øverst, og rækker kan trykkes på for at forudfylde den rigtige kommando. Appen kræver login.
+Brugerfladen er lavet til telefon og tablet: menu i bunden (telefon) eller i siden (tablet), en stor **Tilføj vare**-knap og en kort hjemmeskærm. Registrering sker med spørgsmål i et felt øverst; mere avancerede ting kan skrives som kommandoer (**Mere → Skriv en kommando**). Appen kræver login.
 
 ## Arkitektur
 
@@ -24,7 +24,7 @@ Appen er bygget af moduler, der kan slås til og fra. Se **[ARCHITECTURE.md](ARC
 
 
 ```
-Browser (kommando-UI, vanilla JS, ZXing vendored → virker offline)
+Browser (vanilla JS, ZXing vendored → virker offline)
    │  REST /api/*
 FastAPI (uvicorn) ── SQLite (/data/stabbur.db, WAL)
    └─ valgfrit: Open Food Facts-opslag af ukendte stregkoder (4 s timeout, fejler stille offline)
@@ -101,7 +101,7 @@ Al sletning kræver, at du skriver `ja`. Sletning blokeres, hvor den ellers vill
 
 ## Nødprint
 
-Går strømmen eller nettet, er papiret det eneste, du har. Kommandoen `print` (eller **Hent PDF** på oversigten) laver en PDF for den valgte husstand med:
+Går strømmen eller nettet, er papiret det eneste, du har. Kommandoen `print` (eller **Print** på hjemmeskærmen) laver en PDF for den valgte husstand med:
 
 - det der er udløbet eller udløber snart
 - hele lageret efter kategori med placering, udløbsdato og en tom kolonne "Brugt", så forbrug kan noteres i hånden
@@ -114,7 +114,7 @@ Appen registrerer printet, når PDF'en hentes. Den kan ikke vide, om den faktisk
 
 ## Kommandoer
 
-Kommandolinjen øverst fungerer som Spotlight. Den viser forslag mens du skriver: ↑↓ vælger, Tab fuldfører, Enter kører, og ⌘K eller / fokuserer feltet. Tekst, der ikke er en kommando, søges i lageret.
+Kommandolinjen er skjult, indtil den bruges: **Mere → Skriv en kommando**, `/` eller ⌘K, eller når en stregkodescanner begynder at skrive. Den viser forslag mens du skriver: ↑↓ vælger, Tab fuldfører, Enter kører. Tekst, der ikke er en kommando, søges i lageret.
 
 | kommando | eksempel |
 |---|---|
@@ -223,7 +223,7 @@ Hent den nye kode, og kør `sh deploy/install.sh` igen (eller `docker compose up
 
 Browsere giver kun kameraadgang i en *secure context*, dvs. HTTPS eller `localhost`. Der er tre muligheder:
 
-1. **USB/Bluetooth-stregkodescanner** (HID-tastatur). Kræver hverken HTTPS eller kamera. Scanneren skriver koden og Enter direkte i kommandolinjen. Det er den hurtigste løsning til at registrere mange varer.
+1. **USB/Bluetooth-stregkodescanner** (HID-tastatur). Kræver hverken HTTPS eller kamera. Scanneren skriver koden og Enter; kommandolinjen åbner selv. Det er den hurtigste løsning til at registrere mange varer.
 2. **Reverse proxy med TLS** (Caddy, Nginx Proxy Manager, Traefik) foran `:8080`. Herefter virker `scan` på telefonen. Kører proxyen på en anden maskine eller container, skal `FORWARDED_ALLOW_IPS` sættes til dens IP (i `/etc/stabbur.env` eller `docker-compose.yml`). Ellers ser appen alle brugere som proxyen: fem forkerte logins spærrer for alle, og cookien markeres ikke `Secure`.
 3. Cloudflare Tunnel eller tilsvarende. Login er indbygget, men sæt gerne Cloudflare Access foran, hvis appen bliver tilgængelig udefra.
 

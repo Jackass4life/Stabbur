@@ -10,12 +10,18 @@ export function createCmdline(app) {
   let pending = null, sel = -1, list = [];
   let history = store.get('history', []), hIdx = history.length;
 
+  const bar = $('#bar');
+  const open = () => { bar.hidden = false; };
+  function close() { cancelAsk(); document.dispatchEvent(new CustomEvent('cmdclose')); cmd.value = ''; sugg.hidden = true; cmd.blur(); bar.hidden = true; }
+  /** Luk linjen igen, når intet venter på svar (spørgsmål, indtastet tekst eller kamera). */
+  function idle() { const cam = $('#cam'); if (!pending && !cmd.value && !(cam && !cam.hidden)) { sugg.hidden = true; cmd.blur(); bar.hidden = true; } }
+
   /** Stil et spørgsmål i feltet. Enter = def. Esc/q = afbryd. options vises som filtrerbare forslag. */
   function ask(label, def = '', options = null, secret = false) {
     return new Promise((resolve, reject) => {
       pending = { resolve, reject, def: String(def ?? ''), label, options };
       cmd.type = secret ? 'password' : 'text';
-      askEl.innerHTML = `${esc(label)}<small>${def !== '' ? 'Enter = ' + esc(def) + ' · ' : ''}Esc afbryder</small>`;
+      askEl.textContent = label; open();
       askEl.hidden = false;
       cmd.placeholder = def !== '' ? String(def) : '';
       cmd.value = ''; cmd.focus(); suggest();
@@ -68,10 +74,11 @@ export function createCmdline(app) {
 
   /** Forudfyld feltet (bruges af rækker med data-fill). */
   function fill(text) {
-    closeSheet(); cmd.value = text; cmd.focus(); cmd.setSelectionRange(text.length, text.length); suggest();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    closeSheet(); open(); cmd.value = text; cmd.focus(); cmd.setSelectionRange(text.length, text.length); suggest();
   }
 
+  $('#cmdok').addEventListener('click', () => { cmd.focus(); submit(); });
+  $('#cmdclose').addEventListener('click', close);
   sugg.addEventListener('mousedown', (e) => { const li = e.target.closest('li'); if (li) { e.preventDefault(); pick(+li.dataset.i); } });
   cmd.addEventListener('input', suggest);
   cmd.addEventListener('focus', suggest);
@@ -80,8 +87,8 @@ export function createCmdline(app) {
     const n = list.length && !sugg.hidden ? list.length : 0;
     if (e.key === 'Enter') { e.preventDefault(); if (!pending && sel >= 0 && n) return pick(sel); submit(); }
     else if (e.key === 'Escape') {
-      if (pending) { cancelAsk(); toast('Afbrudt'); } else closeSheet();
-      cmd.value = ''; sugg.hidden = true;
+      if (pending) toast('Afbrudt');
+      closeSheet(); close();
     } else if (e.key === 'ArrowDown' && n) { e.preventDefault(); sel = (sel + 1) % n; markSel(); }
     else if (e.key === 'ArrowUp' && n) { e.preventDefault(); sel = (sel - 1 + n) % n; markSel(); }
     else if (e.key === 'ArrowUp' && !pending && hIdx > 0) { hIdx--; cmd.value = history[hIdx]; e.preventDefault(); }
@@ -89,9 +96,13 @@ export function createCmdline(app) {
     else if (e.key === 'Tab' && n) { e.preventDefault(); cmd.value = list[Math.max(sel, 0)].fill; suggest(); }
   });
   document.addEventListener('keydown', (e) => {
-    if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && document.activeElement !== cmd && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName))) { e.preventDefault(); cmd.focus(); }
+    const typing = /INPUT|TEXTAREA/.test(document.activeElement?.tagName);
+    const shortcut = (e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing);
+    // En USB-/Bluetooth-scanner "taster" stregkoden: åbn linjen ved første ciffer, så intet går tabt
+    const scanner = !typing && /^\d$/.test(e.key) && !e.metaKey && !e.ctrlKey && !document.body.classList.contains('anon');
+    if (shortcut || scanner) { if (shortcut) e.preventDefault(); open(); cmd.focus(); }
     if (e.key === 'Escape' && document.activeElement !== cmd) closeSheet();
   });
 
-  return { ask, fill, cancelAsk };
+  return { ask, fill, cancelAsk, idle, close, open: () => { open(); cmd.focus(); } };
 }

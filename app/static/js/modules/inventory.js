@@ -100,7 +100,8 @@ export default function register(app) {
     let box = UI.$('#cam');
     if (!box) { box = document.createElement('div'); box.id = 'cam'; box.innerHTML = '<video playsinline muted></video>'; UI.$('#bar').appendChild(box); }
     const video = box.querySelector('video'); box.hidden = false;
-    const done = (code) => { stopCam(); scanned(code).catch(app.handleErr); };
+    app.openCmd();
+    const done = (code) => { stopCam(); scanned(code).catch(app.handleErr).finally(app.idleCmd); };
     try {
       if ('BarcodeDetector' in window) {
         const det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf'] });
@@ -127,6 +128,20 @@ export default function register(app) {
   }
   function stopCam() { if (camStop) { camStop(); camStop = null; } const b = UI.$('#cam'); if (b) b.hidden = true; }
   app.on('logout', stopCam);
+  document.addEventListener('cmdclose', stopCam);
+
+  // ---------- menu ----------
+  app.tab(20, { view: 'lager', label: 'Lager', icon: 'box' });
+  app.primaryAction({ action: 'tilfoj', label: 'Tilføj vare' });
+  app.action('tilfoj', () => app.sheet(`<h2>Tilføj vare</h2><div class="choices">
+    <button type="button" class="btn" data-act="tilfoj-scan">${UI.icon('scan')}Scan</button>
+    <button type="button" class="btn alt" data-act="tilfoj-navn">${UI.icon('box')}Skriv navn</button></div>`));
+  app.action('tilfoj-scan', () => { UI.closeSheet(); return app.run('scan'); });
+  app.action('tilfoj-navn', () => { UI.closeSheet(); return app.run('tilføj'); });
+  app.overview(40, (st) => {
+    const l = (st.alerts || []).slice(0, 4);
+    return l.length ? `<div class="wide-only">${UI.section('Udløber først', l.map((x) => lotRow(x)).join(''))}</div>` : '';
+  }, 1);
 
   // ---------- oversigt og visninger ----------
   app.on('status', (st) => {
@@ -134,28 +149,35 @@ export default function register(app) {
     document.title = (n ? `(${n}) ` : '') + 'Stabbur';
     UI.$('#modechip').textContent = 'scan: ' + mode;
   });
-  app.overview(15, (st) => {
+  app.overview(11, (st) => {
     const s = st.settings, c = st.counts;
     const tile = (v, label, cls) => `<div class="tile ${v ? '' : 'zero'}" data-go="udløb"><b class="${v ? cls : ''}">${v}</b><span>${label}</span></div>`;
-    return `<div class="tiles">${tile(c.expired, 'Udløbet', 'c-bad')}${tile(c.critical, `Inden for ${s.crit_days} dage`, 'c-crit')}${tile(c.warning, `Inden for ${s.warn_days} dage`, 'c-warn')}</div>`;
+    return `<div class="tiles">${tile(c.expired, 'Udløbet', 'c-bad')}${tile(c.critical, `${s.crit_days} dage`, 'c-crit')}${tile(c.warning, `${s.warn_days} dage`, 'c-warn')}</div>`;
   });
 
   app.view('lager', async (s) => {
+    const search = `<form data-search="lager" role="search"><input class="search" name="q" type="search" enterkeyhint="search" placeholder="Søg" aria-label="Søg i lageret" value="${esc(s.q || '')}"></form>`;
+    if (!s.q && !s.all && s.loc === undefined) {
+      const cats = app.services.checklist?.categories() || '';
+      return search + (cats ? `<div class="card">${cats}</div>` : '') + `<div class="card gap">
+        ${UI.goRow('Alle varer', 'box', '#636366', 'lager', '', { all: true })}
+        ${loc() ? UI.goRow('Placeringer', 'pin', '#248a3d', 'steder') : ''}</div>`;
+    }
     const params = { q: s.q || '' }; if (s.loc !== undefined) params.location_id = s.loc;
     const lots = await api('/lots?' + new URLSearchParams(params));
     const secs = [...new Set(lots.map((l) => l.section))];
     const L = s.loc ? loc()?.byId(s.loc) : null;
-    const title = s.loc === 0 ? 'Uden placering' : L ? L.path : s.q ? 'Søgning: ' + s.q : 'Lager';
-    return (s.loc !== undefined ? UI.back('Placeringer', 'steder') : UI.back()) +
-      `<div class="gh"><h2>${esc(title)}</h2><span>${plural(lots.length, 'parti', 'partier')}</span></div>` + (L ? loc().actions(L) : '') +
+    const title = s.loc === 0 ? 'Uden placering' : L ? L.path : s.q ? s.q : 'Alle varer';
+    return (s.loc !== undefined ? UI.back('Placeringer', 'steder') : UI.back('Lager', 'lager') + search) +
+      `<div class="gh"><h2>${esc(title)}</h2><span>${lots.length}</span></div>` + (L ? loc().actions(L) : '') +
       (lots.length ? secs.map((sec) => UI.section(sec, lots.filter((l) => l.section === sec).map((l) => lotRow(l)).join(''))).join('') : `<div class="card">${UI.empty('Intet fundet')}</div>`);
-  });
+  }, { tab: 'lager', title: 'Lager' });
   app.view('udløb', (s, st) => {
     const lim = s.lim ?? st.settings.warn_days, l = st.alerts.filter((x) => x.days_left <= lim);
     return UI.back() + `<div class="gh"><h2>Udløber inden for ${lim} dage</h2><span>${l.length}</span></div>
       <div class="card">${l.length ? l.map((x) => lotRow(x)).join('') : UI.empty('Intet udløber inden for perioden')}</div>
-      <div class="foot">Brug de ældste først: ${UI.kbd('b <vare> <antal>')} trækker altid fra partiet med den tidligste dato.</div>`;
-  });
+`;
+  }, { tab: 'oversigt' });
 
   // ---------- kommandoer ----------
   app.command('tilføj', { aliases: ['t', 'add', '+'], help: 'Tilføj vare: t <stregkode|navn> [antal] [dato] [@sted]', run: (a) => addFlow(a) });

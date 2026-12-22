@@ -19,15 +19,15 @@ export default function register(app) {
   app.action('printout', download);
   app.command('print', { aliases: ['pdf', 'udskriv'], help: 'Hent PDF af lageret til print', run: download });
 
+  const card = (sub, cls = '') => `<div class="card printc"><span class="badge" style="background:#8e8e93">${UI.icon('pdf')}</span>
+    <span class="t"><span class="n">Nødprint</span><span class="s ${cls}">${esc(sub)}</span></span><button type="button" class="pillbtn" data-act="printout">Print</button></div>`;
   app.overview(12, (st) => {
     const p = st.printout; if (!p) return '';
-    const button = (label, sub, cls = '') => `<section class="grp"><div class="card"><div class="row" data-act="printout"><div class="t"><div class="n ${cls}">${esc(label)}</div>
-      <div class="s">${esc(sub)}</div></div><div class="r">Hent PDF ›</div></div></div></section>`;
-    if (!p.printed_at) return p.outdated ? button('Du har intet nødprint', 'Uden strøm og net er papiret det eneste, du har', 'c-crit') : '';
-    const what = changes(p);
-    if (p.outdated) return button('Dit print er forældet', `Printet ${age(p.days)}. Siden da: ${what}`, 'c-crit');
-    return button('Nødprint', `Printet ${age(p.days)}${what ? ' · siden da: ' + what : ' · passer stadig'}`);
+    if (!p.printed_at) return card('Aldrig printet', p.outdated ? 'c-crit' : '');
+    if (p.outdated) return card(changes(p) || `Printet ${age(p.days)}`, 'c-crit');
+    return card(`Printet ${age(p.days)}`);
   });
+  app.dataRow(15, () => `<button type="button" class="row" data-act="printout"><span class="badge" style="background:#8e8e93">${UI.icon('pdf')}</span><span class="t"><span class="n">Nødprint (PDF)</span></span><span class="r">›</span></button>`);
 
   app.settingAlias('printdage', 'print_days'); app.settingAlias('printændringer', 'print_changes');
   app.settings(35, (st) => UI.section('Nødprint',

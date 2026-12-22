@@ -31,14 +31,14 @@ export default function register(app) {
   }
   app.services.households = { select, find };
 
-  app.header(10, (st) => st.settings.household
-    ? `<span class="hh" data-go="husstande">${esc(st.settings.household)}${(st.households || []).length > 1 ? ' ▾' : ''}</span>` : '');
+  app.header(10, (st) => (st.households || []).length > 1
+    ? `<span class="hh" data-go="husstande">${esc(st.settings.household)} ▾</span>` : '');
   app.action('hh', (el) => select(+el.dataset.id));
 
   app.view('husstande', async () => {
     const hs = await api('/households');
     const s = current();
-    return UI.back() + `<div class="gh"><h2>Husstande</h2><span>${hs.length}</span></div>
+    return UI.back('Mere', 'mere') + `<div class="gh"><h2>Husstande</h2><span>${hs.length}</span></div>
       <div class="card">${hs.map((h) => {
         const facts = [F.people(h), h.days !== undefined ? `${h.days} døgn` : '', h.readiness !== undefined ? `${h.readiness}% klar` : '',
           h.lots !== undefined ? plural(h.lots, 'parti', 'partier') : ''].filter(Boolean).map(esc).join(' · ');
@@ -52,8 +52,8 @@ export default function register(app) {
       </div>
       ${UI.section(s.household, UI.fillRow('Omdøb eller ret', '', 'hus ret ', 'navn= voksne= børn= barnemad= døgn= note=') +
         (app.me?.role === 'admin' ? UI.fillRow('Slet husstand', '', `hus slet "${s.household}"`, 'Data flyttes til en anden husstand', 'c-bad') : ''))}
-      <div class="foot">Hver husstand har sine egne indstillinger og data. Varekartoteket og tjeklistens mål er fælles.</div>`;
-  });
+      `;
+  }, { tab: 'mere' });
 
   app.command('husstande', { aliases: ['huse'], help: 'Alle husstande med status', run: async () => app.go('husstande') });
   app.command('hus', { aliases: ['husstand'], help: 'hus <navn> skifter · hus ny <navn> voksne= børn= døgn= · hus ret [navn] … · hus slet <navn>', run: async (args0) => {
@@ -102,6 +102,7 @@ export default function register(app) {
     .filter((h) => h.name.toLowerCase().includes(v) && h.id !== current()?.household_id)
     .map((h) => ({ k: h.name, d: 'Skift husstand', fill: `hus ${h.name}`, submit: true })));
 
+  app.dataRow(5, (st) => UI.goRow('Husstand', 'home', '#0a7aff', 'husstande', st.settings.household));
   app.settings(10, (st) => UI.section('Husstand',
     UI.fillRow('Valgt husstand', st.settings.household, 'husstande', 'Tryk for at skifte, oprette eller sammenligne') +
     UI.fillRow('Navn', st.settings.household, 'hus ret navn=')));

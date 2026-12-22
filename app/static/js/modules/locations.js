@@ -38,23 +38,14 @@ export default function register(app) {
   const count = (l) => (l.lots_total ? plural(l.lots_total, 'parti', 'partier') : 'tom');
   app.action('loc', (el) => app.go('lager', { loc: +el.dataset.id }));
 
-  app.view('steder', () => UI.back() + `<div class="gh"><h2>Placeringer</h2><span>${all().length}</span></div>
+  app.view('steder', () => UI.back('Lager', 'lager') + `<div class="gh"><h2>Placeringer</h2><span>${all().length}</span></div>
     <div class="card">${all().length ? all().map((l) => `<div class="row" data-act="loc" data-id="${l.id}" style="padding-left:${16 + l.depth * 22}px">
         <div class="t"><div class="n">${esc(l.name)}</div>${l.note ? `<div class="s">${esc(l.note)}</div>` : ''}</div><div class="r">${count(l)} ›</div></div>`).join('')
       : UI.empty('Ingen placeringer endnu')}
       <div class="row" data-act="loc" data-id="0"><div class="t"><div class="n sec">Uden placering</div></div><div class="r">›</div></div>
       <div class="row" data-fill="sted ny "><div class="t"><div class="n" style="color:var(--blue)">Ny placering</div><div class="s">sted ny Skur/Hylde 2 · niveauer adskilles med /</div></div></div>
     </div>
-    <div class="foot">Placeringer kan have underplaceringer i flere niveauer, f.eks. Bryggers › Skab › Øverste hylde. Et rum viser alle partier i rummet, også dem i underplaceringer.</div>`);
-
-  app.overview(80, () => {
-    const roots = all().filter((l) => l.depth === 0);
-    return `<section class="grp"><div class="gh"><h2>Placeringer</h2><span data-go="steder" style="color:var(--blue);cursor:pointer">Alle</span></div><div class="card">
-      ${roots.length ? roots.map((l) => `<div class="row" data-act="loc" data-id="${l.id}"><div class="t"><div class="n">${esc(l.name)}</div>
-        <div class="s">${esc(all().filter((x) => x.parent_id === l.id).map((x) => x.name).join(' · ') || l.note || '')}</div></div><div class="r">${count(l)} ›</div></div>`).join('')
-        : '<div class="row" data-fill="sted ny "><div class="t"><div class="n" style="color:var(--blue)">Opret din første placering</div><div class="s">f.eks. sted ny Bryggers/Skab</div></div></div>'}
-    </div></section>`;
-  });
+`, { tab: 'lager' });
 
   app.command('steder', { aliases: ['placeringer'], help: 'Alle placeringer som træ', run: async () => app.go('steder') });
   app.command('sted', { aliases: ['placering', 'lok'], help: 'sted <sti> · sted ny Skur/Hylde 2 [note=…] · sted ret <sti> navn= under= note= · sted slet <sti>', run: async (args0) => {
@@ -100,5 +91,5 @@ export default function register(app) {
 
   app.suggest((v) => all().filter((x) => x.name.toLowerCase().includes(v)).slice(0, 3)
     .map((l) => ({ k: l.path, d: 'Placering', fill: `sted ${l.path}`, submit: true })));
-  app.dataRow(10, () => UI.fillRow('Placeringer', all().length, 'steder'));
+  app.dataRow(10, () => UI.goRow('Placeringer', 'pin', '#248a3d', 'steder', all().length));
 }

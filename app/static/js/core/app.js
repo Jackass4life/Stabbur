@@ -11,7 +11,9 @@ export function createApp() {
   const commands = new Map();          // navn → [spec, …]  (flere moduler kan dele et verbum, f.eks. 'ret')
   const aliases = new Map();           // alias → navn
   const views = new Map();             // navn → render(screen)
-  const overview = [], settingsSections = [], headerParts = [], dataRows = [];
+  const overview = [], settingsSections = [], headerParts = [], dataRows = [], tabs = [];
+  const meta = new Map();              // visning → { title, tab, back }
+  let primary = null;                  // den store knap i menuen
   const settingAliases = new Map();   // 'voksne' → 'adults' (modulerne registrerer deres egne)
   const listeners = new Map();         // hændelse → [fn]
   const actions = new Map();           // data-act → fn(el)
@@ -37,9 +39,12 @@ export function createApp() {
         name, aliases: [...new Set(specs.flatMap((s) => s.aliases))], help: specs.map((s) => s.help).filter(Boolean).join(' · '),
       }));
     },
-    view(name, render) { views.set(name, render); },
+    /** meta: { title } vises som stor overskrift · { tab } markerer menupunktet. */
+    view(name, render, m = {}) { views.set(name, render); meta.set(name, m); },
+    tab(order, t) { tabs.push({ order, ...t }); tabs.sort((a, b) => a.order - b.order); },
+    primaryAction(p) { primary = p; },
     hasView: (name) => views.has(name),
-    overview(order, render) { overview.push({ order, render }); overview.sort((a, b) => a.order - b.order); },
+    overview(order, render, col = 0) { overview.push({ order, render, col }); overview.sort((a, b) => a.order - b.order); },
     settings(order, render) { settingsSections.push({ order, render }); settingsSections.sort((a, b) => a.order - b.order); },
     header(order, render) { headerParts.push({ order, render }); headerParts.sort((a, b) => a.order - b.order); },
     suggest(fn) { app.suggestProviders.push(fn); },
@@ -52,23 +57,29 @@ export function createApp() {
     async emit(evt, ...a) { for (const fn of listeners.get(evt) || []) await fn(...a); },
 
     // ---------- navigation og status ----------
-    go(v, extra = {}) { UI.closeSheet(); app.screen = { v, ...extra }; app.render(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
+    go(v, extra = {}) { UI.closeSheet(); line.close(); app.screen = { v, ...extra }; app.render(); window.scrollTo({ top: 0 }); },
     async refresh() {
       try { app.status = await api('/status'); }
       catch (e) { if (!(e instanceof Abort)) UI.$('#sub').textContent = 'Ingen forbindelse: ' + e.message; return; }
       UI.$('#sub').innerHTML = headerParts.map((p) => p.render(app.status)).filter(Boolean).join(' · ');
       await app.emit('status', app.status);
-      await app.render();
+      if (!document.activeElement?.matches('input[type=search]')) await app.render();     // slet ikke det, der skrives
     },
     async render() {
       if (!app.status) return;
       const fn = views.get(app.screen.v) || views.get('oversigt');
-      try { view.innerHTML = await fn(app.screen, app.status); } catch (e) { handleErr(e); }
+      const name = views.has(app.screen.v) ? app.screen.v : 'oversigt';
+      try { view.innerHTML = await fn(app.screen, app.status); } catch (e) { return handleErr(e); }
+      view.dataset.view = name;
+      const m = meta.get(name);
+      UI.$('#title').textContent = m.title || 'Stabbur';
+      document.body.classList.toggle('sub-page', !m.title);
+      renderNav(m.tab);
     },
 
     // ---------- kommandoer ----------
     async run(line) {
-      line = line.trim(); if (!line) return;
+      line = line.trim(); if (!line) return cmdline.idle();
       const t = F.tokens(line);
       try {
         if (F.isBarcode(t[0]) && app.onBarcode) return await app.onBarcode(t);
@@ -81,7 +92,7 @@ export function createApp() {
         }
         if (app.fallback) return await app.fallback(line);
         throw new Error(`Ukendt kommando: ${t[0]} — skriv hjælp`);
-      } catch (e) { handleErr(e); }
+      } catch (e) { handleErr(e); } finally { cmdline.idle(); }
     },
     handleErr: (e) => handleErr(e),
     sheet: UI.sheet, closeSheet: UI.closeSheet, toast: UI.toast, ok: UI.ok, err: UI.err,
@@ -89,18 +100,34 @@ export function createApp() {
 
   function handleErr(e) { if (!(e instanceof Abort)) UI.err(e.message || String(e)); }
 
-  const line = createCmdline(app);
+  const cmdline = createCmdline(app);
+  const line = cmdline;
   app.ask = line.ask; app.fill = line.fill; app.cancelAsk = line.cancelAsk;
+  app.openCmd = line.open; app.closeCmd = line.close; app.idleCmd = line.idle;
+
+  function renderNav(current) {
+    const item = (t) => `<button type="button" data-go="${t.view}"${t.view === current ? ' aria-current="page"' : ''}>${UI.icon(t.icon)}<span>${t.label}</span></button>`;
+    const btns = tabs.map(item);
+    if (primary) btns.splice(Math.ceil(btns.length / 2), 0, `<button type="button" class="primary" data-act="${primary.action}" aria-label="${primary.label}">${UI.icon('plus')}<span>${primary.label}</span></button>`);
+    UI.$('#nav').innerHTML = '<b class="brand">Stabbur</b>' + btns.join('');
+    UI.$('#nav').hidden = false;
+  }
   setUnauthorizedHandler(() => { app.me = null; app.showAuth(false); });
 
   // ---------- kernens egne visninger og kommandoer ----------
   app.view('oversigt', (_s, st) => {
-    const parts = overview.map((o) => o.render(st)).filter(Boolean);
-    return parts.length ? parts.join('') : UI.empty('Ingen moduler viser noget her');
-  });
-  app.view('indstillinger', async (_s, st) => UI.back() + '<div class="gh"><h2>Indstillinger</h2></div>' +
-    (await Promise.all(settingsSections.map((x) => x.render(st)))).filter(Boolean).join('') +
-    (dataRows.length ? UI.section('Data', dataRows.map((r) => r.render(st)).join('')) : ''));
+    const cols = [0, 1].map((c) => overview.filter((o) => o.col === c).map((o) => o.render(st)).filter(Boolean).join(''));
+    return cols.join('') ? cols.map((c) => `<div class="col">${c}</div>`).join('') : UI.empty('Ingen moduler viser noget her');
+  }, { title: 'Hjem', tab: 'oversigt' });
+  app.view('mere', () => `<div class="card">${dataRows.map((r) => r.render(app.status)).join('')}</div>
+    <div class="card gap">${UI.goRow('Indstillinger', 'more', '#636366', 'indstillinger')}
+      <button type="button" class="row" data-act="kommando"><span class="t"><span class="n">Skriv en kommando</span></span><span class="r">›</span></button>
+      ${UI.fillRow('Hjælp', '', 'hjælp')}${UI.fillRow('Log ud', '', 'log ud', '', 'c-bad')}</div>`, { title: 'Mere', tab: 'mere' });
+  app.view('indstillinger', async (_s, st) => UI.back('Mere', 'mere') + '<div class="gh"><h2>Indstillinger</h2></div>' +
+    (await Promise.all(settingsSections.map((x) => x.render(st)))).filter(Boolean).join(''), { tab: 'mere' });
+  app.tab(10, { view: 'oversigt', label: 'Hjem', icon: 'home' });
+  app.tab(90, { view: 'mere', label: 'Mere', icon: 'more' });
+  app.action('kommando', () => cmdline.open());
   app.command('sæt', { aliases: ['set'], help: 'sæt <indstilling> <tal>', run: async (args) => {
     if (args.length < 2) return app.go('indstillinger');
     const key = settingAliases.get(args[0].toLowerCase());
@@ -112,6 +139,7 @@ export function createApp() {
 
   app.command('oversigt', { aliases: ['o', 'hjem', 'status', 's'], help: 'Vis oversigten', run: async () => app.go('oversigt') });
   app.command('indstillinger', { aliases: ['settings', 'konto'], help: 'Indstillinger for alle moduler', run: async () => app.go('indstillinger') });
+  app.command('mere', { aliases: ['menu'], help: 'Menuen', run: async () => app.go('mere') });
   app.command('luk', { aliases: ['close'], help: 'Luk panel', run: async () => UI.closeSheet() });
   app.command('moduler', { aliases: ['modules'], help: 'Vis aktive moduler', run: async () => {
     const ms = await api('/modules');
@@ -136,10 +164,14 @@ export function createApp() {
     if (a && actions.has(a.dataset.act)) { Promise.resolve(actions.get(a.dataset.act)(a)).catch(handleErr); }
   }, true);
   UI.$('#sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') UI.closeSheet(); });
-  UI.$('#who').addEventListener('click', () => { if (app.me) app.go('indstillinger'); });
+  UI.$('#who').innerHTML = UI.icon('person');
+  UI.$('#who').addEventListener('click', () => { if (app.me) app.go('mere'); });
+  document.addEventListener('submit', (e) => {
+    const s = e.target.closest('form[data-search]');
+    if (s) { e.preventDefault(); app.go(s.dataset.search, { q: s.elements.q.value.trim() }); }
+  });
   setInterval(() => { if (app.me) app.refresh(); }, 5 * 60 * 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && app.me) app.refresh(); });
 
-  app.header(90, () => F.esc(new Date().toLocaleDateString('da-DK', { weekday: 'long', day: 'numeric', month: 'long' })));
   return app;
 }
