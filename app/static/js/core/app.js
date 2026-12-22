@@ -105,7 +105,9 @@ export function createApp() {
   let code = '', codeT;
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') return UI.closeSheet();
-    if (!app.me || !UI.$('#sheet').hidden || e.metaKey || e.ctrlKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+    // Et panel med en formular må ikke forstyrres. Informationspaneler og søgningen i "Tilføj vare" må gerne tage imod en scanning
+    const panel = UI.$('#sheet');
+    if (!app.me || (!panel.hidden && panel.querySelector('.form:not(#pick)')) || e.metaKey || e.ctrlKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
     clearTimeout(codeT); codeT = setTimeout(() => { code = ''; }, 500);
     if (/^\d$/.test(e.key)) code += e.key;
     else if (e.key === 'Enter' && F.isBarcode(code)) { e.preventDefault(); const c = code; code = ''; Promise.resolve(app.onBarcode?.(c)).catch(handleErr); }

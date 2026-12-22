@@ -6,20 +6,18 @@ export default function register(app) {
   const itemNames = () => (app.status?.items || []).filter((x) => x.kind === 'stock');
   const itemOptions = () => [['', 'Vælg …'], ...itemNames().map((x) => [x.name, `${x.name} (${x.section})`])];
   const unitOf = (name) => itemNames().find((x) => x.name === name)?.unit;
-  const counted = (name) => ['stk', '', undefined].includes(unitOf(name));
   const fields = (p) => [
     { name: 'name', label: 'Navn', value: p.name },
     { name: 'item', label: 'Punkt', type: 'select', options: itemOptions(), value: p.item },
-    { name: 'amount', label: 'Indhold pr. stk (i punktets enhed)', type: 'number', value: p.amount ?? 1, when: (v) => !!v.item && !counted(v.item) },
+    { name: 'amount', label: 'Indhold pr. stk (i punktets enhed)', type: 'number', value: p.amount ?? 1, when: (v) => !!v.item },     // også for stk: en pakke kan indeholde flere
     { name: 'shelf_days', label: 'Holdbarhed i dage (valgfri)', type: 'number', value: p.shelf_days ?? '' },
     { name: 'barcode', label: 'Stregkode (valgfri)', value: p.barcode ?? '' },
   ];
   function body(v) {
     if (!v.name) throw new Error('Navn mangler');
     if (!v.item) throw new Error('Vælg et punkt');
-    const amount = counted(v.item) ? 1 : v.amount;
-    if (!(amount > 0)) throw new Error('Indhold skal være et positivt tal');
-    return { name: v.name, item: v.item, amount, shelf_days: v.shelf_days === null ? null : Math.round(v.shelf_days), barcode: v.barcode || null };
+    if (!(v.amount > 0)) throw new Error('Indhold skal være et positivt tal');
+    return { name: v.name, item: v.item, amount: v.amount, shelf_days: v.shelf_days === null ? null : Math.round(v.shelf_days), barcode: v.barcode || null };
   }
 
   /** Formular til en ny vare; then(vare) kaldes, når den er oprettet. */
