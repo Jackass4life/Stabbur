@@ -34,7 +34,7 @@ export default function register(app) {
     const t = UI.tone(x.pct, x.have);
     const lots = (await app.services.inventory?.lotsForItem(x)) ?? '';      // valgfrit: kun med lagermodulet
     app.sheet(`<h2>${esc(x.name)}</h2><div class="sec" style="margin:0 4px">${esc(x.section)}${x.optional ? ' · valgfri' : ''}</div>
-      ${x.kind === 'stock' ? `<div class="big"><div><b>${amt(x.have, x.unit)}</b><span>på lager</span></div><div><b>${x.target > 0 ? amt(x.target, x.unit) : '—'}</b><span>mål</span></div>
+      ${x.kind === 'stock' ? `<div class="big"><div><b>${esc(amt(x.have, x.unit))}</b><span>på lager</span></div><div><b>${x.target > 0 ? esc(amt(x.target, x.unit)) : '—'}</b><span>mål</span></div>
       ${x.days_covered !== null ? `<div><b>${num(x.days_covered)}</b><span>døgn</span></div>` : ''}</div>
       ${x.pct !== null ? `<div class="bar-l"><i class="b-${t}" style="width:${Math.min(x.pct, 100)}%"></i></div>` : ''}` : ''}
       <p class="sec" style="margin:12px 4px">${esc(x.source)}</p>${lots}
@@ -80,7 +80,7 @@ export default function register(app) {
     if (!next.length) return '';
     return `<section class="grp"><div class="gh"><h2>Næste indkøb</h2><span data-go="mangler" style="color:var(--blue);cursor:pointer">Vis alle</span></div>
       <div class="card">${next.map((x) => `<div class="row" data-act="punkt" data-id="${x.id}"><div class="t"><div class="n">${esc(x.name)}</div>
-      <div class="s">${esc(x.section)}</div></div><div class="r"><span class="c-${UI.tone(x.pct, x.have)}">${x.have <= 0 ? 'Ikke købt' : amt(x.missing, x.unit) + ' mangler'}</span></div></div>`).join('')}</div></section>`;
+      <div class="s">${esc(x.section)}</div></div><div class="r"><span class="c-${UI.tone(x.pct, x.have)}">${x.have <= 0 ? 'Ikke købt' : esc(amt(x.missing, x.unit)) + ' mangler'}</span></div></div>`).join('')}</div></section>`;
   });
   app.overview(40, () => [...new Set(items().map((x) => x.section))].map((sec) => {
     const list = items().filter((x) => x.section === sec), p = sectionPct(list);
@@ -94,8 +94,8 @@ export default function register(app) {
   app.view('mangler', (_s, st) => {
     const m = missingList(), stock = m.filter((x) => x.kind === 'stock'), chk = m.filter((x) => x.kind === 'check');
     return UI.back() + `<div class="gh"><h2>Indkøbsliste</h2><span>${esc(F.people(st.settings))} · ${st.settings.days} døgn</span></div>
-      <div class="card">${stock.length ? stock.map((x) => `<div class="row" data-act="punkt" data-id="${x.id}"><div class="t"><div class="n">${esc(x.name)}</div><div class="s">${esc(x.section)} · har ${amt(x.have, x.unit)}</div></div>
-        <div class="r"><span class="c-${UI.tone(x.pct, x.have)}">${amt(x.missing, x.unit)}</span></div></div>`).join('') : UI.empty('Alle varer er på plads')}</div>` +
+      <div class="card">${stock.length ? stock.map((x) => `<div class="row" data-act="punkt" data-id="${x.id}"><div class="t"><div class="n">${esc(x.name)}</div><div class="s">${esc(x.section)} · har ${esc(amt(x.have, x.unit))}</div></div>
+        <div class="r"><span class="c-${UI.tone(x.pct, x.have)}">${esc(amt(x.missing, x.unit))}</span></div></div>`).join('') : UI.empty('Alle varer er på plads')}</div>` +
       (chk.length ? UI.section('Mangler at blive afkrydset', chk.map(itemRow).join(''), chk.length) : '');
   });
 

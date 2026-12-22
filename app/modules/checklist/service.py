@@ -104,6 +104,9 @@ def create(c, section, name, unit, kind, tracks_expiry, optional) -> int:
 def patch(c, iid: int, data: dict) -> None:
     if not c.execute("SELECT 1 FROM items WHERE id=?", (iid,)).fetchone():
         raise NotFound("Punkt findes ikke")
+    empty = [k for k, v in data.items() if v is None or (k in ("name", "section") and not v.strip())]
+    if empty:
+        raise Invalid("Feltet må ikke være tomt: " + ", ".join(empty))
     if "checked" in data:                       # afkrydsning gælder kun den valgte husstand
         c.execute("INSERT INTO item_checks(household_id,item_id,checked) VALUES(?,?,?) "
                   "ON CONFLICT(household_id,item_id) DO UPDATE SET checked=excluded.checked",

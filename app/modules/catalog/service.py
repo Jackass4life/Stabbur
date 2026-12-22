@@ -73,7 +73,11 @@ def create(c, barcode, name, brand, item, amount, shelf_days) -> int:
 def patch(c, pid: int, data: dict) -> None:
     if not c.execute("SELECT 1 FROM products WHERE id=?", (pid,)).fetchone():
         raise NotFound("Vare findes ikke")
+    if "name" in data and not (data["name"] or "").strip():
+        raise Invalid("Navn mangler")
     if "item" in data:
+        if not data["item"]:
+            raise Invalid("Punkt mangler")
         data["item_id"] = _items().resolve(c, data.pop("item"))
     if data.get("barcode") and c.execute("SELECT 1 FROM products WHERE barcode=? AND id<>?", (data["barcode"], pid)).fetchone():
         raise Conflict("Stregkoden findes allerede")

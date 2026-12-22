@@ -20,6 +20,27 @@ def test_auth_users_crud(api):
     api.get("/users", expect=403)
 
 
+def test_backup_and_export_are_admin_only(api):
+    api.post("/users", json={"username": "mette", "password": "medlem1234"})
+    api.post("/auth/logout")
+    api.post("/auth/login", json={"username": "mette", "password": "medlem1234"})
+    api.get("/backup", expect=403)
+    api.get("/export", expect=403)
+
+
+def test_null_names_and_non_positive_consumption_are_rejected(api):
+    pid = api.post("/products", json={"name": "Vand", "item": "Drikkevand", "amount": 1.5})["id"]
+    lot = api.post("/lots", json={"product_id": pid, "qty": 2})["id"]
+    for body in ({"name": None}, {"name": "  "}, {"item": None}):
+        api.patch(f"/products/{pid}", json=body, expect=400)
+    api.patch("/items/1", json={"name": None}, expect=400)
+    api.patch("/items/1", json={"checked": None}, expect=400)
+    api.patch(f"/lots/{lot}", json={"qty": None}, expect=400)
+    for qty in (0, -5):
+        api.post("/consume", json={"product_id": pid, "qty": qty}, expect=400)
+    assert api.get("/lots")[0]["qty"] == 2
+
+
 def test_login_throttle(tmp_path):
     with TestClient(build(tmp_path)) as client:
         a = Api(client)

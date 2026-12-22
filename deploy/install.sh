@@ -18,7 +18,7 @@ cp -r "$SRC/app" "$SRC/requirements.txt" /opt/stabbur/
 python3 -m venv /opt/stabbur/venv
 /opt/stabbur/venv/bin/pip install --no-cache-dir -q -r /opt/stabbur/requirements.txt
 /opt/stabbur/venv/bin/python -m compileall -q /opt/stabbur/app
-[ -f /etc/stabbur.env ] || printf 'OFF_ENABLED=true\nCOOKIE_SECURE=auto\n# DISABLED_MODULES=locations\n' > /etc/stabbur.env
+[ -f /etc/stabbur.env ] || printf 'OFF_ENABLED=true\nCOOKIE_SECURE=auto\n# DISABLED_MODULES=locations\n# FORWARDED_ALLOW_IPS=192.0.2.10\n' > /etc/stabbur.env
 install -m 644 "$SRC/deploy/stabbur.service" /etc/systemd/system/stabbur.service
 systemctl daemon-reload
 systemctl enable stabbur

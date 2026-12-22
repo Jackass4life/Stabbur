@@ -11,6 +11,7 @@ services:
       OFF_ENABLED: "true"        # Open Food Facts-opslag af ukendte stregkoder. "false" = helt offline
       COOKIE_SECURE: "auto"      # auto = Secure-cookie når der tilgås via HTTPS (bag proxy)
       SESSION_DAYS: "30"
+      # FORWARDED_ALLOW_IPS: "192.0.2.10"   # IP på din reverse proxy, hvis den ikke er lokal
       MODULES: "all"             # eller f.eks. "auth,households,checklist"
       DISABLED_MODULES: ""       # f.eks. "locations,backup"
       THREADS: "4"               # tråde til databasekald

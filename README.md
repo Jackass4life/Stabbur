@@ -74,7 +74,7 @@ Mængder uden kilde (toiletpapir, batterier, tæpper, olie) er appens eget skøn
 - Alle ændrende API-kald kræver headeren `X-Requested-With: stabbur`. Sammen med SameSite-cookien værner det mod CSRF.
 - Efter 5 forkerte login-forsøg fra samme IP spærres der i 15 minutter.
 - Skift af adgangskode logger brugerens øvrige sessioner ud. Det samme sker, når en admin nulstiller en anden brugers kode.
-- Roller: **admin** styrer brugere. **medlem** kan alt andet: lager, varer, tjekliste og indstillinger.
+- Roller: **admin** styrer brugere og er den eneste, der kan eksportere data og tage backup. **medlem** kan alt andet: lager, varer, tjekliste og indstillinger.
 - Hændelsesloggen registrerer, hvilken bruger der lavede hvad.
 
 ## Husstande
@@ -172,7 +172,7 @@ Det er gjort for at holde forbruget nede:
 
 ### 1. Container
 
-Brug Debian 12 eller 13, unprivileged, 1 vCPU, 512 MB RAM og 2 GB disk (1 GB RAM med Docker). Docker i en unprivileged LXC kræver `nesting` og `keyctl`. Uden Docker er de ikke nødvendige:
+Brug Debian 12 eller 13, unprivileged, 1 vCPU, 512 MB RAM og 2 GB disk (1 GB RAM med Docker). Slå `nesting` til, også uden Docker: uden den kan systemd og tjenestens sandboxing fejle (`226/NAMESPACE`). Docker kræver desuden `keyctl`:
 
 ```bash
 # på Proxmox-værten
@@ -224,7 +224,7 @@ Hent den nye kode, og kør `sh deploy/install.sh` igen (eller `docker compose up
 Browsere giver kun kameraadgang i en *secure context*, dvs. HTTPS eller `localhost`. Der er tre muligheder:
 
 1. **USB/Bluetooth-stregkodescanner** (HID-tastatur). Kræver hverken HTTPS eller kamera. Scanneren skriver koden og Enter direkte i kommandolinjen. Det er den hurtigste løsning til at registrere mange varer.
-2. **Reverse proxy med TLS** (Caddy, Nginx Proxy Manager, Traefik) foran `:8080`. Herefter virker `scan` på telefonen.
+2. **Reverse proxy med TLS** (Caddy, Nginx Proxy Manager, Traefik) foran `:8080`. Herefter virker `scan` på telefonen. Kører proxyen på en anden maskine eller container, skal `FORWARDED_ALLOW_IPS` sættes til dens IP (i `/etc/stabbur.env` eller `docker-compose.yml`). Ellers ser appen alle brugere som proxyen: fem forkerte logins spærrer for alle, og cookien markeres ikke `Secure`.
 3. Cloudflare Tunnel eller tilsvarende. Login er indbygget, men sæt gerne Cloudflare Access foran, hvis appen bliver tilgængelig udefra.
 
 Chrome og Edge på Android bruger browserens indbyggede `BarcodeDetector`. Safari på iOS og Firefox falder tilbage til den medfølgende ZXing (`static/vendor/zxing.min.js`, Apache-2.0), så der hentes intet fra CDN.
@@ -237,7 +237,8 @@ Chrome og Edge på Android bruger browserens indbyggede `BarcodeDetector`. Safar
 | `OFF_ENABLED` | `true` | opslag i Open Food Facts for ukendte stregkoder |
 | `OFF_URL` | world.openfoodfacts.org v2 | egen mirror/proxy |
 | `ADMIN_USER` / `ADMIN_PASSWORD` | tom | opretter første admin ved start, hvis der ikke findes brugere |
-| `COOKIE_SECURE` | `auto` | `true` tvinger Secure-cookie. `auto` følger HTTPS (husk `--proxy-headers` bag proxy) |
+| `COOKIE_SECURE` | `auto` | `true` tvinger Secure-cookie. `auto` følger HTTPS (bag proxy: se `FORWARDED_ALLOW_IPS`) |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1,::1` | IP på din reverse proxy, hvis den kører på en anden maskine |
 | `SESSION_DAYS` | `30` | sessionens levetid |
 | `TZ` | `Europe/Copenhagen` | dato-beregning ("i dag") |
 | `THREADS` | `4` | tråde til databasekald |
@@ -251,7 +252,7 @@ Chrome og Edge på Android bruger browserens indbyggede `BarcodeDetector`. Safar
 
 ```bash
 # fra en anden maskine, f.eks. cron
-# log ind og gem cookien, hent derefter backup
+# log ind som administrator og gem cookien, hent derefter backup
 curl -fsS -c /tmp/bk.jar -H 'X-Requested-With: stabbur' -H 'Content-Type: application/json' \
   -d '{"username":"backup","password":"…"}' http://stabbur:8080/api/auth/login >/dev/null
 curl -fsS -b /tmp/bk.jar http://stabbur:8080/api/backup -o stabbur-$(date +%F).db
