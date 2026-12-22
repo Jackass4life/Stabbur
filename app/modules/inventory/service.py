@@ -118,6 +118,8 @@ def add(c, hid, product_id, qty, purchased, expires, location_id, location, note
 
 def patch(c, hid, lid, data: dict) -> None:
     _own(c, lid, hid)
+    if "qty" in data and data["qty"] is None:
+        raise Invalid("Antal mangler")
     for k in ("purchased", "expires"):
         if k in data:
             data[k] = parse_date(data[k])
@@ -143,6 +145,8 @@ def delete(c, hid, lid) -> None:
 
 def consume(c, hid, qty, product_id=None, lot_id=None) -> dict:
     """Forbrug. Uden lot_id bruges partiet med tidligste udløb først (FEFO)."""
+    if not qty > 0:
+        raise Invalid("Antal skal være over 0")
     if lot_id:
         ls = rows(c.execute("SELECT * FROM lots WHERE id=? AND household_id=?", (lot_id, hid)))
     elif product_id:
