@@ -55,6 +55,7 @@ export function createCmdline(app) {
     if (pending || s.submit) return submit();
     cmd.focus(); suggest();
   }
+  const enter = () => { if (!pending && sel >= 0 && list.length && !sugg.hidden) return pick(sel); submit(); };
   const markSel = () => [...sugg.children].forEach((li, i) => li.setAttribute('aria-selected', i === sel));
 
   function submit() {
@@ -77,7 +78,9 @@ export function createCmdline(app) {
     closeSheet(); open(); cmd.value = text; cmd.focus(); cmd.setSelectionRange(text.length, text.length); suggest();
   }
 
-  $('#cmdok').addEventListener('click', () => { cmd.focus(); submit(); });
+  // OK virker som Enter. preventDefault beholder fokus i feltet, så et markeret forslag ikke nulstilles
+  $('#cmdok').addEventListener('mousedown', (e) => e.preventDefault());
+  $('#cmdok').addEventListener('click', enter);
   $('#cmdclose').addEventListener('click', close);
   sugg.addEventListener('mousedown', (e) => { const li = e.target.closest('li'); if (li) { e.preventDefault(); pick(+li.dataset.i); } });
   cmd.addEventListener('input', suggest);
@@ -85,7 +88,7 @@ export function createCmdline(app) {
   cmd.addEventListener('blur', () => setTimeout(() => { sugg.hidden = true; }, 120));
   cmd.addEventListener('keydown', (e) => {
     const n = list.length && !sugg.hidden ? list.length : 0;
-    if (e.key === 'Enter') { e.preventDefault(); if (!pending && sel >= 0 && n) return pick(sel); submit(); }
+    if (e.key === 'Enter') { e.preventDefault(); enter(); }
     else if (e.key === 'Escape') {
       if (pending) toast('Afbrudt');
       closeSheet(); close();

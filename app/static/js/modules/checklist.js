@@ -69,7 +69,7 @@ export default function register(app) {
   };
   function categories() {
     return [...new Set(items().map((x) => x.section))].map((sec) => {
-      const [ic, color, name = sec] = LOOK[sec] || ['box', '#636366'];
+      const [ic, color, name = sec] = Object.hasOwn(LOOK, sec) ? LOOK[sec] : ['box', '#636366'];   // egne sektioner kan hedde hvad som helst
       const req = items().filter((x) => x.section === sec && x.pct !== null && !(x.optional && x.kind === 'check'));
       const done = req.filter((x) => x.pct >= 100).length, p = sectionPct(req);
       const bar = p === null ? '' : `<span class="mini"><i class="b-${p >= 100 ? 'ok' : p >= 60 ? 'warn' : 'crit'}" style="width:${p}%"></i></span>`;
