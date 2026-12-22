@@ -3,70 +3,63 @@ export default function register(app) {
   const { api, F, UI } = app;
   const { esc, amt, num } = F;
 
-  async function createProduct(barcode, nameHint) {
-    let sug = null;
-    if (barcode) {
-      const r = await api('/lookup/' + barcode);
-      if (r.source === 'off') { sug = r.suggestion; app.toast('Fundet: ' + sug.name); } else app.toast('Ukendt stregkode — udfyld varen én gang');
-    }
-    const name = await app.ask('Navn på varen', sug?.name || nameHint || '');
-    if (!name) throw new app.Abort();
-    const it = await app.services.checklist.pickItem(sug?.item || '');
-    const amount = ['stk', ''].includes(it.unit) ? 1 : F.toNum(await app.ask(`Indhold pr. stk (${it.unit})`, sug?.amounts?.[it.unit] ?? 1));
+  const itemNames = () => (app.status?.items || []).filter((x) => x.kind === 'stock');
+  const itemOptions = () => [['', 'Vælg …'], ...itemNames().map((x) => [x.name, `${x.name} (${x.section})`])];
+  const unitOf = (name) => itemNames().find((x) => x.name === name)?.unit;
+  const counted = (name) => ['stk', '', undefined].includes(unitOf(name));
+  const fields = (p) => [
+    { name: 'name', label: 'Navn', value: p.name },
+    { name: 'item', label: 'Punkt', type: 'select', options: itemOptions(), value: p.item },
+    { name: 'amount', label: 'Indhold pr. stk (i punktets enhed)', type: 'number', value: p.amount ?? 1, when: (v) => !!v.item && !counted(v.item) },
+    { name: 'shelf_days', label: 'Holdbarhed i dage (valgfri)', type: 'number', value: p.shelf_days ?? '' },
+    { name: 'barcode', label: 'Stregkode (valgfri)', value: p.barcode ?? '' },
+  ];
+  function body(v) {
+    if (!v.name) throw new Error('Navn mangler');
+    if (!v.item) throw new Error('Vælg et punkt');
+    const amount = counted(v.item) ? 1 : v.amount;
     if (!(amount > 0)) throw new Error('Indhold skal være et positivt tal');
-    const r = await api('/products', { method: 'POST', body: { barcode: barcode || null, name, brand: sug?.brand || null, item: it.name, amount } });
-    return api('/products/' + r.id);
+    return { name: v.name, item: v.item, amount, shelf_days: v.shelf_days === null ? null : Math.round(v.shelf_days), barcode: v.barcode || null };
   }
 
-  /** ref: stregkode, #id eller navn. Opretter varen hvis create=true og den ikke findes. */
-  async function resolveProduct(ref, create = true) {
-    if (F.isBarcode(ref)) {
-      const r = await api('/lookup/' + ref);
-      if (r.source === 'local') return r.product;
-      if (!create) throw new Error('Ukendt stregkode ' + ref);
-      return createProduct(ref);
-    }
-    const list = await api('/products?q=' + encodeURIComponent(ref.replace(/^#/, '')));
-    let p;
-    if (/^#\d+$/.test(ref)) p = list.find((x) => x.id === +ref.slice(1));
-    else if (list.length === 1) p = list[0];
-    else if (list.length > 1) {
-      const opts = list.slice(0, 20).map((x) => `${x.name} · #${x.id}`);
-      const v = await app.ask('Hvilken vare?', opts[0], opts);
-      p = list.find((x) => v.endsWith('#' + x.id)) || list.find((x) => x.name.toLowerCase().startsWith(v.toLowerCase()));
-    }
-    if (p) return api('/products/' + p.id);
-    if (!create) throw new Error('Ingen vare matcher ' + ref);
-    return createProduct(null, ref);
+  /** Formular til en ny vare; then(vare) kaldes, når den er oprettet. */
+  function newProduct({ name = '', barcode = '', suggestion = null }, then) {
+    const p = { name: suggestion?.name || name, barcode, item: suggestion?.item || '' };
+    p.amount = suggestion?.amounts?.[unitOf(p.item)] ?? 1;
+    app.form({ title: 'Ny vare', submit: 'Fortsæt', fields: fields(p), onSubmit: async (v) => {
+      const r = await api('/products', { method: 'POST', body: { ...body(v), brand: suggestion?.brand || null } });
+      await then(await api('/products/' + r.id));
+    } });
   }
-  app.services.catalog = { resolveProduct, createProduct };
+  /** Stregkode → then(vare). Ukendte varer oprettes først. */
+  async function byBarcode(code, then) {
+    const r = await api('/lookup/' + code);
+    if (r.source === 'local') return then(r.product);
+    app.toast(r.source === 'off' ? 'Fundet: ' + r.suggestion.name : 'Ukendt stregkode — udfyld varen én gang');
+    return newProduct({ barcode: code, suggestion: r.suggestion }, then);
+  }
+  app.services.catalog = { newProduct, byBarcode };
 
-  app.view('varer', async (s) => {
-    const ps = await api('/products?q=' + encodeURIComponent(s.q || ''));
-    return UI.back('Mere', 'mere') + `<div class="gh"><h2>Varekartotek</h2><span>${ps.length} ${ps.length === 1 ? 'vare' : 'varer'}</span></div>
-      <div class="card">${ps.length ? ps.map((p) => `<div class="row" data-fill="ret #${p.id} "><div class="t"><div class="n">${esc(p.name)}</div>
-        <div class="s">#${p.id} · ${esc(p.item)} · ${esc(amt(p.amount, p.unit))}/stk${p.barcode ? ' · ' + esc(p.barcode) : ''}${p.shelf_days ? ' · holdbar ' + p.shelf_days + ' d' : ''}</div></div>
-        <div class="r">${num(p.stock)} stk${p.stock_all > p.stock ? ` <span class="sec">(${num(p.stock_all)} i alt)</span>` : ''} ›</div></div>`).join('') : UI.empty('Ingen varer endnu')}</div>
-      <div class="foot">Tryk for at rette: ${UI.kbd('navn=')} ${UI.kbd('punkt=')} ${UI.kbd('indhold=')} ${UI.kbd('holdbar=')} ${UI.kbd('stregkode=')}. Slet med ${UI.kbd('slet #id')}.</div>`;
+  let products = [];
+  app.view('varer', async () => {
+    products = await api('/products');
+    return UI.back('Mere', 'mere') + `<div class="gh"><h2>Varekartotek</h2><span>${products.length}</span></div>
+      <div class="card">${products.length ? products.map((p) => UI.row(p.name, { act: 'vare', data: { id: p.id }, value: `${num(p.stock)} stk`,
+        sub: `${p.item} · ${amt(p.amount, p.unit)}/stk${p.barcode ? ' · ' + p.barcode : ''}` })).join('') : UI.empty('Ingen varer endnu')}</div>`;
   }, { tab: 'mere' });
 
-  const isProduct = (a) => /^#\d+$/.test(a[0] || '');
-  app.command('varer', { aliases: ['produkter'], help: 'Varekartotek: varer [søgning]', run: async (a) => app.go('varer', { q: a.join(' ') }) });
-  app.command('ret', { match: isProduct, help: 'ret #3 navn= punkt= indhold= holdbar= stregkode=', run: async (args) => {
-    const [o, rest] = F.kv(args); const body = {};
-    if (o.navn) body.name = o.navn;
-    if (o.punkt) body.item = o.punkt;
-    if (o.indhold) body.amount = F.toNum(o.indhold);
-    if (o.holdbar !== undefined) body.shelf_days = o.holdbar === '-' ? null : parseInt(o.holdbar, 10);
-    if (o.stregkode !== undefined) body.barcode = o.stregkode === '-' ? null : o.stregkode;
-    if (!Object.keys(body).length) throw new Error('ret #id navn=… punkt=… indhold=… holdbar=… stregkode=…');
-    await api('/products/' + rest[0].slice(1), { method: 'PATCH', body });
-    await app.refresh(); app.ok(rest[0] + ' opdateret');
-  } });
-  app.command('slet', { match: isProduct, help: 'slet #3 (varen og alle dens partier)', run: async (args) => {
-    if ((await app.ask(`Slet ${args[0]} og alle dens partier? Skriv ja`, 'nej')).toLowerCase() !== 'ja') return app.toast('Ikke slettet');
-    await api('/products/' + args[0].slice(1), { method: 'DELETE' });
-    await app.refresh(); app.ok(args[0] + ' slettet');
-  } });
-  app.dataRow(20, () => UI.fillRow('Varekartotek', '', 'varer'));
+  app.action('vare', (el) => {
+    const p = products.find((x) => x.id === +el.dataset.id); if (!p) return;
+    app.menu(p.name, [
+      ['Ret', () => app.form({ title: p.name, fields: fields(p), onSubmit: async (v) => {
+        await api('/products/' + p.id, { method: 'PATCH', body: body(v) });
+        await app.refresh(); app.ok('Varen er opdateret');
+      } })],
+      ['Slet vare', () => app.form({ title: `Slet ${p.name}?`, text: 'Alle partier af varen slettes også.', submit: 'Slet', danger: true, onSubmit: async () => {
+        await api('/products/' + p.id, { method: 'DELETE' });
+        await app.refresh(); app.ok('Varen er slettet');
+      } }), 'c-bad'],
+    ], `<p class="sec">${esc(p.item)}</p>`);
+  });
+  app.dataRow(20, () => UI.goRow('Varekartotek', 'box', '#636366', 'varer'));
 }

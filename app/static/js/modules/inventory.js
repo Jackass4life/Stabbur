@@ -3,107 +3,145 @@ export default function register(app) {
   const { api, F, UI } = app;
   const { esc, num, NONE, plural } = F;
   const { store } = app;
-  let mode = store.get('mode', 'tilføj');            // en bar stregkode: tilføj | hurtig | brug | info
+  let mode = store.get('mode', 'tilføj');            // hvad en scannet stregkode gør: tilføj | hurtig | brug | info
   let camStop = null, camRun = 0;                     // camRun skifter ved stop, så en igangværende start opgiver
 
   const loc = () => app.services.locations;           // valgfrit modul
+  const catalog = () => app.services.catalog;
   const lotTone = (st) => ({ expired: 'bad', critical: 'crit', warning: 'warn', ok: 'ok', none: 'none' }[st]);
   const daysTxt = (d) => d === null ? '—' : d < 0 ? `${-d} d over` : d === 0 ? 'i dag' : d + ' d';
-  const isLot = (a) => /^l\d+$/i.test(a[0] || '');
+  const lots = new Map();                             // id → parti, så et tryk kan åbne det
 
-  function lotRow(l, edit = false) {
-    return `<div class="row" ${edit ? `data-fill="ret L${l.id} "` : `data-act="punkt" data-id="${l.item_id}"`}><div class="t"><div class="n">${esc(l.name)}</div>
-      <div class="s">${esc(num(l.qty))} stk · ${esc(l.item)}${l.location ? ' · ' + esc(l.location) : ''} · L${l.id}${l.expires ? ' · ' + esc(l.expires) : ''}</div></div>
+  function lotRow(l) {
+    lots.set(l.id, l);
+    return `<div class="row" data-act="parti" data-id="${l.id}"><div class="t"><div class="n">${esc(l.name)}</div>
+      <div class="s">${esc([`${num(l.qty)} stk`, l.location, l.expires].filter(Boolean).join(' · '))}</div></div>
       <div class="r">${l.expires ? `<span class="pill b-${lotTone(l.status)}">${esc(daysTxt(l.days_left))}</span>` : '<span>holder</span>'}</div></div>`;
   }
   async function lotsForItem(item) {
-    const lots = (await api('/lots?' + new URLSearchParams({ item: item.name }))).filter((l) => l.item_id === item.id);
     if (item.kind !== 'stock') return '';
-    return `<div class="card">${lots.length ? lots.map((l) => lotRow(l, true)).join('') : UI.empty('Intet registreret endnu')}</div>
-      <div class="foot">Tryk på et parti for at rette det.${loc() ? ` Flyt: ${UI.kbd('flyt L12 Skur/Hylde 2')}` : ''}</div>`;
+    const l = (await api('/lots?' + new URLSearchParams({ item: item.name }))).filter((x) => x.item_id === item.id);
+    return `<div class="card">${l.length ? l.map(lotRow).join('') : UI.empty('Intet registreret endnu')}</div>`;
   }
-  app.services.inventory = { lotRow, lotsForItem };
+  app.services.inventory = { lotsForItem };
 
-  // ---------- registrering ----------
-  async function addFlow(args, quick = false) {
-    if (!args.length) args = [await app.ask('Stregkode eller navn')];
-    const [o, rest] = F.kv(args);
-    const ref = rest.shift();
-    let qty, exp = o['udløb'] ?? o.u, bought = o['købt'] ?? o.k, where = o.lok ?? o.sted;
-    for (let i = 0; i < rest.length; i++) {
-      const t = rest[i];
-      if (t.startsWith('@')) where = t.slice(1);
-      else if (['udløb', 'u', 'exp'].includes(t)) exp = rest[++i];
-      else if (['købt', 'k'].includes(t)) bought = rest[++i];
-      else if (/^\d{1,4}([.,]\d+)?$/.test(t) && qty === undefined) qty = F.toNum(t);
-      else if (F.parseDate(t) !== undefined && exp === undefined) exp = t;
-    }
-    const inline = rest.length > 0 || Object.keys(o).length > 0;
-    const p = await app.services.catalog.resolveProduct(ref, true);
+  // ---------- tilføj ----------
+  const qtyOk = (q) => { if (!(q > 0)) throw new Error('Antal skal være over 0'); return q; };
+  const shelfDate = (p) => { if (!p.shelf_days) return ''; const d = new Date(); d.setDate(d.getDate() + p.shelf_days); return F.iso(d); };
+  const lastLocKey = () => 'lastLoc.' + app.status.settings.household_id;
+  const lastLoc = () => { const id = store.get(lastLocKey(), ''); return loc()?.byId(id) ? id : ''; };
+
+  async function save(p, v, place) {
+    await api('/lots', { method: 'POST', body: { product_id: p.id, qty: v.qty, purchased: v.purchased || F.today(), expires: v.expires || null, location_id: place } });
+    store.set(lastLocKey(), place ?? '');
+    await app.refresh();
+    app.ok(`+${num(v.qty)} ${p.name}`);
+  }
+  function addForm(p) {
     const onHand = (p.stock || []).reduce((a, l) => a + l.qty, 0);
-    if (qty === undefined) qty = quick ? 1 : F.toNum(await app.ask(`Antal · ${p.name} (${num(onHand)} på lager)`, 1));
-    if (!(qty > 0)) throw new Error('Antal skal være over 0');
+    app.form({ title: p.name, text: `${num(onHand)} på lager`, fields: [
+      { name: 'qty', label: 'Antal', type: 'stepper', value: 1 },
+      ...(p.tracks_expiry ? [{ name: 'expires', label: 'Holdbar til', type: 'expiry', value: shelfDate(p) }] : []),
+      { name: 'purchased', label: 'Købt', type: 'date', value: F.today() },
+      ...(loc() ? loc().fields(lastLoc()) : []),
+    ], onSubmit: async (v) => { qtyOk(v.qty); await save(p, v, loc() ? await loc().pick(v) : null); } });
+  }
+  const addBarcode = (code) => catalog().byBarcode(code, addForm);
 
-    let expires;
-    if (exp !== undefined) { expires = F.parseDate(exp); if (expires === undefined) throw new Error('Ugyldig udløbsdato: ' + exp); }
-    else if (p.tracks_expiry) {
-      const def = p.shelf_days ? (() => { const d = new Date(); d.setDate(d.getDate() + p.shelf_days); return F.iso(d); })() : '';
-      for (;;) { expires = F.parseDate((await app.ask('Holdbar til (03/27, 1/3-27, +6m, - = ingen)', def)) || '-'); if (expires !== undefined) break; app.err('Datoen kunne ikke læses'); }
-    } else expires = NONE;
-
-    let purchased = bought ? F.parseDate(bought) : (quick || inline) ? F.today() : undefined;
-    while (purchased === undefined) { purchased = F.parseDate(await app.ask('Indkøbsdato', 'i dag')); if (purchased === undefined) app.err('Datoen kunne ikke læses'); }
-    if (purchased === NONE) purchased = F.today();
-
-    let place = null;
-    if (loc()) {
-      const key = 'lastLoc.' + app.status.settings.household_id, last = store.get(key, '');
-      if (where !== undefined) place = await loc().resolve(where);
-      else if (quick || inline) place = loc().find(last);
-      else place = await loc().ask('Hvor står det? (fx Skur/Hylde 2)', loc().find(last)?.path || '');
-      store.set(key, place?.path || '');
-    }
-    await api('/lots', { method: 'POST', body: { product_id: p.id, qty, purchased, expires: expires === NONE ? null : expires, location_id: place?.id ?? null } });
-    await app.refresh();
-    app.ok(`+${num(qty)} ${p.name}${expires && expires !== NONE ? ' · ' + expires : ''}${place ? ' · ' + place.path : ''}`);
+  async function addSheet() {
+    const products = await api('/products');
+    app.sheet(`<h2>Tilføj vare</h2><div class="choices one"><button type="button" class="btn" data-act="tilfoj-scan">${UI.icon('scan')}Scan</button></div>
+      <form class="form" id="pick"><input class="search" type="search" name="q" placeholder="Navn eller stregkode" aria-label="Navn eller stregkode" enterkeyhint="go" autocomplete="off"></form>
+      <div class="card" id="hits"></div>`);
+    const form = UI.$('#pick'), input = form.elements.q, hits = UI.$('#hits');
+    const matches = () => { const q = input.value.trim().toLowerCase(); return { q: input.value.trim(), list: products.filter((p) => !q || [p.name, p.barcode, p.item].some((v) => String(v || '').toLowerCase().includes(q))).slice(0, 8) }; };
+    const draw = () => {
+      const { q, list } = matches();
+      hits.innerHTML = list.map((p) => `<button type="button" class="row" data-p="${p.id}"><span class="t"><span class="n">${esc(p.name)}</span><span class="s">${esc(p.item)}</span></span><span class="r">›</span></button>`).join('') +
+        `<button type="button" class="row" data-p="new"><span class="t"><span class="n" style="color:var(--blue)">${q ? `Ny vare: ${esc(q)}` : 'Ny vare'}</span></span><span class="r">›</span></button>`;
+    };
+    const fail = (e) => app.handleErr(e);
+    input.addEventListener('input', draw); draw();
+    hits.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-p]'); if (!b) return;
+      const q = input.value.trim();
+      if (b.dataset.p === 'new') return F.isBarcode(q) ? addBarcode(q).catch(fail) : catalog().newProduct({ name: q }, addForm);
+      api('/products/' + b.dataset.p).then(addForm).catch(fail);
+    });
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const { q } = matches();
+      if (F.isBarcode(q)) addBarcode(q).catch(fail); else input.blur();
+    });
   }
 
-  async function useFlow(args) {
-    if (!args.length) args = [await app.ask('Stregkode, vare eller L-nummer')];
-    const ref = args[0];
-    let qty = args[1] ? F.toNum(args[1]) : undefined, body, name = ref;
-    if (isLot([ref])) body = { lot_id: +ref.slice(1) };
-    else { const p = await app.services.catalog.resolveProduct(ref, false); body = { product_id: p.id }; name = p.name; }
-    if (qty === undefined) qty = F.toNum(await app.ask(`Hvor mange er brugt · ${name}`, 1));
-    if (!(qty > 0)) throw new Error('Antal skal være over 0');
-    const r = await api('/consume', { method: 'POST', body: { ...body, qty } });
-    await app.refresh();
-    if (r.short > 0) app.err(`Brugte ${num(qty - r.short)} — ${r.name} er nu opbrugt`); else app.ok(`−${num(qty)} ${r.name}`);
-  }
-
+  // ---------- scanning ----------
   async function scanned(code) {
-    if (mode === 'brug') return useFlow([code]);
+    if (mode === 'tilføj') return addBarcode(code);
+    const r = await api('/lookup/' + code);
     if (mode === 'info') {
-      const r = await api('/lookup/' + code);
       if (r.source === 'local') return app.services.checklist?.showItem(r.product.item_id);
       return app.toast(r.source === 'off' ? 'Ikke på lager: ' + r.suggestion.name : 'Ukendt stregkode');
     }
-    return addFlow([code], mode === 'hurtig');
+    if (mode === 'hurtig') return addBarcodeQuick(code);
+    if (r.source !== 'local') throw new Error('Ukendt stregkode ' + code);
+    useForm(r.product.name, { product_id: r.product.id });
   }
-  app.onBarcode = (t) => (t.length === 1 ? scanned(t[0]) : addFlow(t));
-  app.fallback = (line) => app.go('lager', { q: line });          // fritekst = søgning i lageret
+  /** Ét stk. uden spørgsmål: holdbarhed fra varen, placering som sidst. */
+  const addBarcodeQuick = (code) => catalog().byBarcode(code, (p) => save(p, { qty: 1, expires: p.tracks_expiry ? shelfDate(p) : '' }, lastLoc() ? +lastLoc() : null));
+  app.onBarcode = scanned;
+
+  // ---------- parti ----------
+  function useForm(name, target) {
+    app.form({ title: 'Brug ' + name, submit: 'Brug', fields: [{ name: 'qty', label: 'Antal', type: 'stepper', value: 1 }], onSubmit: async (v) => {
+      const r = await api('/consume', { method: 'POST', body: { ...target, qty: qtyOk(v.qty) } });
+      await app.refresh();
+      if (r.short > 0) app.err(`Brugte ${num(v.qty - r.short)} — ${r.name} er nu opbrugt`); else app.ok(`−${num(v.qty)} ${r.name}`);
+    } });
+  }
+  function editLot(l) {
+    app.form({ title: l.name, fields: [
+      { name: 'qty', label: 'Antal', type: 'stepper', value: l.qty },
+      { name: 'expires', label: 'Holdbar til', type: 'expiry', value: l.expires ?? '' },
+      { name: 'purchased', label: 'Købt', type: 'date', value: l.purchased ?? '' },
+      ...(loc() ? loc().fields(l.location_id ?? '') : []),
+      { name: 'note', label: 'Note', value: l.note ?? '' },
+    ], onSubmit: async (v) => {
+      const body = { qty: qtyOk(v.qty), expires: v.expires || null, note: v.note || null };
+      if (v.purchased) body.purchased = v.purchased;
+      if (loc()) body.location_id = await loc().pick(v);
+      await api('/lots/' + l.id, { method: 'PATCH', body });
+      await app.refresh(); app.ok('Gemt');
+    } });
+  }
+  async function moveLot(l) {
+    const others = (await api('/households')).filter((h) => !h.current);
+    app.form({ title: 'Flyt til husstand', submit: 'Flyt', fields: [{ name: 'to', label: 'Husstand', type: 'select', options: others.map((h) => [h.id, h.name]), value: others[0]?.id }], onSubmit: async (v) => {
+      await api('/lots/' + l.id, { method: 'PATCH', body: { household_id: +v.to } });
+      await app.refresh(); app.ok(l.name + ' er flyttet');
+    } });
+  }
+  app.action('parti', (el) => {
+    const l = lots.get(+el.dataset.id); if (!l) return;
+    const facts = [`${num(l.qty)} stk`, l.item, l.location, l.expires && 'holdbar til ' + l.expires, l.note].filter(Boolean).join(' · ');
+    app.menu(l.name, [
+      ['Brug', () => useForm(l.name, { lot_id: l.id })],
+      ['Ret', () => editLot(l)],
+      (app.status.households || []).length > 1 && ['Flyt til anden husstand', () => moveLot(l)],
+      ['Slet', () => app.form({ title: `Slet ${l.name}?`, submit: 'Slet', danger: true, onSubmit: async () => {
+        await api('/lots/' + l.id, { method: 'DELETE' }); await app.refresh(); app.ok('Slettet');
+      } }), 'c-bad'],
+    ], `<p class="sec">${esc(facts)}</p>`);
+  });
 
   // ---------- kamera ----------
   /** add: scanningen kommer fra "Tilføj vare" og tilføjer altid, uanset den valgte scanningstilstand. */
   async function startCam(add = false) {
     stopCam();
     if (!window.isSecureContext || !navigator.mediaDevices) return app.err('Kameraet kræver HTTPS. Brug en stregkodescanner, eller kør appen bag en TLS-proxy.');
-    let box = UI.$('#cam');
-    if (!box) { box = document.createElement('div'); box.id = 'cam'; box.innerHTML = '<video playsinline muted></video>'; UI.$('#bar').appendChild(box); }
-    const video = box.querySelector('video'); box.hidden = false;
-    app.openCmd();
+    const box = UI.$('#cam'), video = box.querySelector('video'); box.hidden = false;
     const run = ++camRun, cancelled = () => run !== camRun;
-    const done = (code) => { stopCam(); (add ? addFlow([code]) : scanned(code)).catch(app.handleErr).finally(app.idleCmd); };
+    const done = (code) => { stopCam(); (add ? addBarcode(code) : scanned(code)).catch(app.handleErr); };
     let stream;
     const release = () => stream?.getTracks().forEach((t) => t.stop());
     try {
@@ -122,7 +160,7 @@ export default function register(app) {
         const reader = new ZXing.BrowserMultiFormatReader(); camStop = () => { reader.reset(); release(); };
         await reader.decodeFromStream(stream, video, (res) => { if (res && !cancelled()) done(res.getText()); });
       }
-      if (!cancelled()) app.toast('Hold stregkoden foran kameraet · tryk Luk for at stoppe');
+      if (!cancelled()) app.toast('Hold stregkoden foran kameraet');
     } catch (e) { release(); if (!cancelled()) { stopCam(); app.err('Kamera: ' + e.message); } }
   }
   /** ZXing (~400 kB) hentes først, når kameraet bruges i en browser uden indbygget BarcodeDetector. */
@@ -136,26 +174,24 @@ export default function register(app) {
   }
   function stopCam() { camRun++; if (camStop) { camStop(); camStop = null; } const b = UI.$('#cam'); if (b) b.hidden = true; }
   app.on('logout', stopCam);
-  document.addEventListener('cmdclose', stopCam);
+  UI.$('#camclose').addEventListener('click', stopCam);
 
   // ---------- menu ----------
   app.tab(20, { view: 'lager', label: 'Lager', icon: 'box' });
   app.primaryAction({ action: 'tilfoj', label: 'Tilføj vare' });
-  app.action('tilfoj', () => app.sheet(`<h2>Tilføj vare</h2><div class="choices">
-    <button type="button" class="btn" data-act="tilfoj-scan">${UI.icon('scan')}Scan</button>
-    <button type="button" class="btn alt" data-act="tilfoj-navn">${UI.icon('box')}Skriv navn</button></div>`));
-  app.action('tilfoj-scan', () => { UI.closeSheet(); return app.run('scan tilføj'); });
-  app.action('tilfoj-navn', () => { UI.closeSheet(); return app.run('tilføj'); });
+  app.action('tilfoj', addSheet);
+  app.action('tilfoj-scan', () => { UI.closeSheet(); return startCam(true); });
+  app.dataRow(12, () => UI.row('Scan en stregkode', { act: 'scan', value: mode }));
+  app.action('scan', () => startCam(false));
   app.overview(40, (st) => {
     const l = (st.alerts || []).slice(0, 4);
-    return l.length ? `<div class="wide-only">${UI.section('Udløber først', l.map((x) => lotRow(x)).join(''))}</div>` : '';
+    return l.length ? `<div class="wide-only">${UI.section('Udløber først', l.map(lotRow).join(''))}</div>` : '';
   }, 1);
 
   // ---------- oversigt og visninger ----------
   app.on('status', (st) => {
     const n = st.counts.expired + st.counts.critical;
     document.title = (n ? `(${n}) ` : '') + 'Stabbur';
-    UI.$('#modechip').textContent = 'scan: ' + mode;
   });
   app.overview(11, (st) => {
     const s = st.settings, c = st.counts;
@@ -183,70 +219,17 @@ export default function register(app) {
   app.view('udløb', (s, st) => {
     const lim = s.lim ?? st.settings.warn_days, l = st.alerts.filter((x) => x.days_left <= lim);
     return UI.back() + `<div class="gh"><h2>Udløber inden for ${lim} dage</h2><span>${l.length}</span></div>
-      <div class="card">${l.length ? l.map((x) => lotRow(x)).join('') : UI.empty('Intet udløber inden for perioden')}</div>
+      <div class="card">${l.length ? l.map(lotRow).join('') : UI.empty('Intet udløber inden for perioden')}</div>
 `;
   }, { tab: 'oversigt' });
 
-  // ---------- kommandoer ----------
-  app.command('tilføj', { aliases: ['t', 'add', '+'], help: 'Tilføj vare: t <stregkode|navn> [antal] [dato] [@sted]', run: (a) => addFlow(a) });
-  app.command('brug', { aliases: ['b', 'use', '-'], help: 'Brug vare: b <stregkode|navn|L12> [antal]', run: useFlow });
-  app.command('lager', { aliases: ['vis', 'ls', 'v'], help: 'Hele lageret, eller søg: lager <tekst>', run: async (a) => app.go('lager', { q: a.join(' ') }) });
-  app.command('udløb', { aliases: ['u', 'exp'], help: 'Udløber snart: udløb [dage]', run: async (a) => app.go('udløb', { lim: a[0] ? +a[0] : undefined }) });
-  app.command('scan', { aliases: ['kamera'], help: 'Start kamerascanner (kræver HTTPS)', run: (a) => startCam(a[0] === 'tilføj') });
-  app.command('stop', { help: 'Stop kamera', run: async () => stopCam() });
-  app.command('tilstand', { aliases: ['mode'], help: 'Hvad en scanning gør: tilføj | hurtig | brug | info', run: async (args) => {
-    const m = { tilføj: 'tilføj', add: 'tilføj', hurtig: 'hurtig', brug: 'brug', use: 'brug', info: 'info' }[(args[0] || '').toLowerCase()];
-    if (!m) return app.toast(`Scanning: ${mode}. Vælg tilføj, hurtig, brug eller info`);
-    mode = m; store.set('mode', mode); UI.$('#modechip').textContent = 'scan: ' + mode; app.ok('Scanning → ' + mode);
-  } });
-  app.command('ret', { match: isLot, help: 'ret L12 antal= udløb= købt= lok= note=', run: async (args) => {
-    const [o, rest] = F.kv(args); const body = {};
-    if (o.antal) body.qty = F.toNum(o.antal);
-    for (const [k, f] of [['udløb', 'expires'], ['købt', 'purchased']]) if (o[k] !== undefined) {
-      const d = F.parseDate(o[k]); if (d === undefined) throw new Error('Ugyldig dato: ' + o[k]); body[f] = d === NONE ? null : d;
-    }
-    if ((o.lok ?? o.sted) !== undefined) {
-      if (!loc()) throw new Error('Placeringer er slået fra');
-      body.location_id = (await loc().resolve(o.lok ?? o.sted))?.id ?? null;
-    }
-    if (o.note !== undefined) body.note = o.note;
-    if (!Object.keys(body).length) throw new Error('ret L12 antal=… udløb=… købt=… lok=… note=…');
-    await api('/lots/' + rest[0].slice(1), { method: 'PATCH', body });
-    UI.closeSheet(); await app.refresh(); app.ok(rest[0].toUpperCase() + ' opdateret');
-  } });
-  app.command('slet', { match: isLot, help: 'slet L12', run: async (args) => {
-    if ((await app.ask(`Slet ${args[0].toUpperCase()}? Skriv ja`, 'nej')).toLowerCase() !== 'ja') return app.toast('Ikke slettet');
-    await api('/lots/' + args[0].slice(1), { method: 'DELETE' });
-    UI.closeSheet(); await app.refresh(); app.ok(args[0].toUpperCase() + ' slettet');
-  } });
-  app.command('flyt', { match: isLot, aliases: ['move'], help: 'flyt L12 <placering> · flyt L12 hus=<husstand> [placering]', run: async (args) => {
-    const [o, rest] = F.kv(args); const ref = rest[0];
-    if (o.hus !== undefined) {
-      const hs = await api('/households'), h = app.services.households.find(hs, o.hus);
-      if (!h) throw new Error('Ukendt husstand: ' + o.hus);
-      await api('/lots/' + ref.slice(1), { method: 'PATCH', body: { household_id: h.id } });
-      let msg = `${ref.toUpperCase()} → ${h.name}`;
-      if (rest.length > 1 && loc()) {                 // placering i den anden husstand: skift midlertidigt
-        const cur = app.status.settings.household_id;
-        await api(`/households/${h.id}/select`, { method: 'POST' });
-        try {
-          app.status.locations = await api('/locations');
-          const t = await loc().resolve(rest.slice(1).join(' '));
-          await api('/lots/' + ref.slice(1), { method: 'PATCH', body: { location_id: t?.id ?? null } });
-          if (t) msg += ' › ' + t.path;
-        } finally { await api(`/households/${cur}/select`, { method: 'POST' }); }
-      }
-      await app.refresh(); return app.ok(msg);
-    }
-    if (!loc()) throw new Error('Placeringer er slået fra');
-    const t = await loc().resolve(rest.length > 1 ? rest.slice(1).join(' ') : await app.ask('Flyt til', '', loc().options()));
-    await api('/lots/' + ref.slice(1), { method: 'PATCH', body: { location_id: t?.id ?? null } });
-    await app.refresh(); app.ok(`${ref.toUpperCase()} → ${t ? t.path : 'ingen placering'}`);
-  } });
-
-  app.settingAlias('varsel', 'warn_days'); app.settingAlias('kritisk', 'crit_days');
+  const MODES = [['tilføj', 'Tilføj vare'], ['hurtig', 'Tilføj 1 stk. uden spørgsmål'], ['brug', 'Brug af lageret'], ['info', 'Vis varen']];
+  app.action('set-varsler', () => app.editSettings('Varsler', [{ name: 'warn_days', label: 'Varsel (dage før)' }, { name: 'crit_days', label: 'Kritisk (dage før)' }]));
+  app.action('set-scan', () => app.form({ title: 'Scanning', fields: [{ name: 'mode', label: 'En scanning gør', type: 'select', options: MODES, value: mode }], onSubmit: async (v) => {
+    mode = v.mode; store.set('mode', mode); await app.render();
+  } }));
   app.settings(30, (st) => UI.section('Varsler og scanning',
-    UI.fillRow('Varsel før udløb', st.settings.warn_days + ' dage', 'sæt varsel ', 'Gælder alle husstande') +
-    UI.fillRow('Kritisk før udløb', st.settings.crit_days + ' dage', 'sæt kritisk ') +
-    UI.fillRow('Scanning gør', mode, 'tilstand ', 'tilføj · hurtig · brug · info')));
+    UI.row('Varsel før udløb', { value: st.settings.warn_days + ' dage', sub: 'Gælder alle husstande', act: 'set-varsler' }) +
+    UI.row('Kritisk før udløb', { value: st.settings.crit_days + ' dage', act: 'set-varsler' }) +
+    UI.row('Scanning gør', { value: MODES.find(([k]) => k === mode)[1], sub: 'Gælder denne enhed', act: 'set-scan' })));
 }

@@ -4,27 +4,22 @@
 export default function register(app) {
   const { api, F, UI } = app;
   const { esc } = F;
-
-  // Et kort på oversigten (order bestemmer rækkefølgen: 10 ring, 11 udløb, 12 nødprint, 30 kategorier, 40 udløber først)
-  app.overview(50, (st) => (st.notes?.length
-    ? UI.section('Noter', st.notes.map((n) => `<div class="row" data-fill="note slet ${n.id}"><div class="t"><div class="n">${esc(n.text)}</div></div></div>`).join(''))
-    : ''));
+  let notes = [];
 
   // En visning: app.go('noter')
   app.view('noter', async () => {
-    const notes = await api('/notes');
-    return UI.back() + UI.section('Noter', notes.length ? notes.map((n) => `<div class="row"><div class="t"><div class="n">${esc(n.text)}</div><div class="s">${esc(n.created_at)}</div></div></div>`).join('') : UI.empty('Ingen noter'));
-  });
+    notes = await api('/notes');
+    return UI.back('Mere', 'mere') + UI.section('Noter', notes.map((n) => UI.row(n.text, { act: 'note', data: { id: n.id } })).join('') +
+      UI.row('Ny note', { act: 'note-ny' }), esc(notes.length));
+  }, { tab: 'mere' });
 
-  // Kommandoer: note <tekst> · note slet <id> · noter
-  app.command('noter', { help: 'Vis alle noter', run: async () => app.go('noter') });
-  app.command('note', { match: (a) => a[0] === 'slet', help: 'note slet <id>', run: async (a) => {
-    await api('/notes/' + a[1], { method: 'DELETE' }); await app.refresh(); app.ok('Note slettet');
-  } });
-  app.command('note', { help: 'note <tekst>', run: async (a) => {
-    await api('/notes', { method: 'POST', body: { text: a.join(' ') } }); await app.refresh(); app.ok('Note gemt');
-  } });
+  app.action('note-ny', () => app.form({ title: 'Ny note', fields: [{ name: 'text', label: 'Tekst' }], onSubmit: async (v) => {
+    await api('/notes', { method: 'POST', body: v }); await app.refresh(); app.ok('Note gemt');
+  } }));
+  app.action('note', (el) => app.form({ title: 'Slet noten?', submit: 'Slet', danger: true, onSubmit: async () => {
+    await api('/notes/' + el.dataset.id, { method: 'DELETE' }); await app.refresh(); app.ok('Note slettet');
+  } }));
 
   // En række under Mere
-  app.dataRow(60, () => UI.fillRow('Noter', '', 'noter'));
+  app.dataRow(60, () => UI.goRow('Noter', 'box', '#636366', 'noter'));
 }

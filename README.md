@@ -2,7 +2,7 @@
 
 Stabbur er det nordiske forrådshus, hvor maden lå sikkert vinteren over. Selvhostet lagerregistrering til hjemmeberedskab. Varer registreres med stregkode (USB/Bluetooth-scanner eller kamera), mængde, købsdato og udløbsdato. Appen viser varer, der nærmer sig udløb, og regner dækning ud mod et mål pr. kategori (personer × døgn), så det fremgår, hvad der mangler eller slet ikke er købt.
 
-Brugerfladen er lavet til telefon og tablet: menu i bunden (telefon) eller i siden (tablet), en stor **Tilføj vare**-knap og en kort hjemmeskærm. Registrering sker med spørgsmål i et felt øverst; mere avancerede ting kan skrives som kommandoer (**Mere → Skriv en kommando**). Appen kræver login.
+Brugerfladen er lavet til telefon og tablet: menu i bunden (telefon) eller i siden (tablet), en stor **Tilføj vare**-knap og en kort hjemmeskærm. Alt gøres med knapper og formularer. Appen kræver login.
 
 ## Arkitektur
 
@@ -20,7 +20,7 @@ Appen er bygget af moduler, der kan slås til og fra. Se **[ARCHITECTURE.md](ARC
 | `audit` | historik | ja |
 | `backup` | eksport og backup | ja |
 
-`DISABLED_MODULES=locations,backup` slår moduler fra. `MODULES=auth,households,checklist` vælger præcist hvilke. Kommandoen `moduler` i appen viser, hvilke moduler der er aktive.
+`DISABLED_MODULES=locations,backup` slår moduler fra. `MODULES=auth,households,checklist` vælger præcist hvilke. **Mere → Aktive moduler** viser, hvilke moduler der er aktive.
 
 
 ```
@@ -79,67 +79,44 @@ Mængder uden kilde (toiletpapir, batterier, tæpper, olie) er appens eget skøn
 
 ## Husstande
 
-En installation kan have flere husstande, f.eks. et helårshus og et sommerhus. Hver husstand har sine egne voksne, børn, døgn, placeringer, lager og afkrydsninger, og målene regnes ud for den enkelte husstand. Varekartoteket (stregkoder), tjeklistens punkter og mål samt varslerne er fælles. Skift husstand ved at trykke på husstandens navn under titlen, eller skriv `hus sommerhus`. Valget huskes på brugeren på tværs af enheder. `husstande` viser alle husstande med hvor klar de er, og hvor mange varer der er udløbet.
+En installation kan have flere husstande, f.eks. et helårshus og et sommerhus. Hver husstand har sine egne voksne, børn, døgn, placeringer, lager og afkrydsninger, og målene regnes ud for den enkelte husstand. Varekartoteket (stregkoder), tjeklistens punkter og mål samt varslerne er fælles. Skift husstand ved at trykke på husstandens navn under titlen, eller under **Mere → Husstand**. Valget huskes på brugeren på tværs af enheder. Siden **Husstande** viser alle husstande med hvor klar de er, og hvor mange varer der er udløbet.
 
 
-`Indstillinger → Husstand` (eller `sæt voksne 2`, `sæt børn 1`) styrer antallet af voksne og børn. Alle punkter regnes pr. person. I sektionen Mad vægtes børn med **Børns madbehov** (`sæt barnemad 60` = 60 % af en voksens). Fødevarestyrelsens forslag er pr. voksen person, så standarden er 100 %. Vand, kontanter, tæpper osv. tæller børn som en hel person.
+**Mere → Indstillinger → Personer og døgn** styrer antallet af voksne og børn. Alle punkter regnes pr. person. I sektionen Mad vægtes børn med **Børns madbehov** (60 = 60 % af en voksens). Fødevarestyrelsens forslag er pr. voksen person, så standarden er 100 %. Vand, kontanter, tæpper osv. tæller børn som en hel person.
 
 ## CRUD-oversigt
 
-| data | opret | læs | ret | slet |
-|---|---|---|---|---|
-| Parti (indkøb) | `t <stregkode> …` / scan | `lager`, `udløb`, `punkt` | `ret L12 antal= udløb= købt= lok= note=` (tryk på partiet), `flyt L12 hus=Sommerhus "Skur/Hylde 2"` | `slet L12`, eller `b` for forbrug |
-| Vare | ved første scanning / `t "navn"` | `varer` | `ret #3 navn= punkt= indhold= holdbar= stregkode=` | `slet #3` (inkl. partier) |
-| Punkt på tjeklisten | `nyt <sektion> <navn> [enhed] [type=tjek]` | `oversigt`, `mangler`, `punkt` | `ret punkt <navn> navn= sektion= enhed= udløb=`, `mål`, `valgfri`, `tjek` | `slet punkt <navn>` (kun uden varer) |
-| Husstand | `hus ny Sommerhus voksne=2 børn=1 døgn=7 note=…` | `husstande`, `hus <navn>` (skifter) | `hus ret [navn] navn= voksne= børn= barnemad= døgn= note=`, `sæt voksne 2` (gælder valgt husstand) | `hus slet <navn>` (kun admin; partier og placeringer flyttes ind under en placering med husstandens navn i den husstand, du vælger) |
-| Placering | `sted ny Skur/Hylde 2 [note=…]`, eller skriv en ny sti, når der spørges | `steder`, `sted skur` (viser alt i rummet inkl. underplaceringer) | `sted ret <sti> navn= under=<sti\|-> note=`, `flyt L12 <sti>` | `sted slet <sti>` (spørger hvor partierne skal hen; underplaceringer rykker et niveau op) |
-| Bruger (admin) | `bruger ny <navn> [admin]` | `indstillinger` | `bruger ret <navn> rolle= navn= adgangskode` | `bruger slet <navn>` |
-| Egen konto | – | `indstillinger` | `adgangskode` | `log ud` |
-| Indstillinger | – | `indstillinger` | `sæt voksne/børn/barnemad/døgn/varsel/kritisk <tal>` | – |
+| hvad | opret | se | ret og slet |
+|---|---|---|---|
+| Parti (indkøb) | **Tilføj vare** | **Lager** | tryk på partiet: brug, ret, flyt, slet |
+| Vare | ved første scanning eller **Tilføj vare → Ny vare** | **Mere → Varekartotek** | tryk på varen (sletning fjerner også partierne) |
+| Punkt på tjeklisten | **Nyt punkt** i en kategori eller under **Mere** | **Hjem**, **Lager**, **Indkøb** | tryk på punktet (sletning kun uden varer) |
+| Husstand | **Mere → Husstand → Ny husstand** | samme side | tryk på husstanden (kun admin kan slette; data flyttes) |
+| Placering | **Lager → Placeringer → Ny placering**, eller direkte når en vare tilføjes | **Lager → Placeringer** | åbn placeringen |
+| Bruger (admin) | **Mere → Indstillinger → Ny bruger** | samme side | tryk på brugeren |
+| Egen konto | – | **Mere** | skift adgangskode, log ud |
 
 Al sletning kræver, at du skriver `ja`. Sletning blokeres, hvor den ellers ville efterlade data uden tilknytning: et punkt med varer, den sidste admin eller dig selv.
 
 ## Nødprint
 
-Går strømmen eller nettet, er papiret det eneste, du har. Kommandoen `print` (eller **Print** på hjemmeskærmen) laver en PDF for den valgte husstand med:
+Går strømmen eller nettet, er papiret det eneste, du har. **Print** på hjemmeskærmen laver en PDF for den valgte husstand med:
 
 - det der er udløbet eller udløber snart
 - hele lageret efter kategori med placering, udløbsdato og en tom kolonne "Brugt", så forbrug kan noteres i hånden
 - det der mangler i forhold til målene
 - tjeklisten med afkrydsninger
 
-Oversigten viser, hvornår der sidst er printet, og hvad der er ændret siden (nye, brugte/slettede og ændrede partier). Printet regnes for forældet ved **10 ændringer**, eller når det er **30 dage** gammelt og noget er ændret. Grænserne ændres med `sæt printændringer 50` og `sæt printdage 60`. Er der aldrig printet, og er der varer på lager, minder appen også om det.
+Oversigten viser, hvornår der sidst er printet, og hvad der er ændret siden (nye, brugte/slettede og ændrede partier). Printet regnes for forældet ved **10 ændringer**, eller når det er **30 dage** gammelt og noget er ændret. Grænserne ændres under **Mere → Indstillinger → Nødprint**. Er der aldrig printet, og er der varer på lager, minder appen også om det.
 
 Appen registrerer printet, når PDF'en hentes. Den kan ikke vide, om den faktisk blev printet. Påmindelsen vises kun i appen; der sendes ingen mail eller push.
 
-## Kommandoer
+## Brug
 
-Kommandolinjen er skjult, indtil den bruges: **Mere → Skriv en kommando**, `/` eller ⌘K, eller når en stregkodescanner begynder at skrive. Den viser forslag mens du skriver: ↑↓ vælger, Tab fuldfører, Enter kører. Tekst, der ikke er en kommando, søges i lageret.
-
-| kommando | eksempel |
-|---|---|
-| *(stregkode alene)* | `5701234567890` kører den aktuelle tilstand |
-| `tilføj` / `t` | `t 5701234567890 6 03/27 @kælder` · `t "dåsetomater" 4 +2å` |
-| `brug` / `b` | `b 5701234567890 2` · `b L12 1` |
-| `tjek` / `x` | `tjek pinkoder` (skifter) · `tjek telefonnumre ja` |
-| `oversigt` · `mangler` · `udløb [dage]` · `lager [søgning]` | skifter visning |
-| `punkt` | `punkt knækbrød` åbner detaljer med partier |
-| `mål` | `mål jodtabletter fast=1` · `mål drikkevand pr_døgn=4` · `mål kontanter pr_person=500` |
-| `valgfri` | `valgfri jodtabletter nej` gør punktet påkrævet |
-| `nyt` | `nyt Dyr Kattegrus kg` · `nyt "Særlige behov" "Generator testet" type=tjek` |
-| `sæt` | `sæt voksne 2` · `sæt børn 1` · `sæt barnemad 60` · `sæt døgn 7` · `sæt varsel 45` |
-| `indstillinger` · `varer` · `bruger …` · `adgangskode` · `log ud` | se CRUD-oversigten |
-| `tilstand` | `tilstand hurtig` (1 stk, købt i dag, spørger kun om udløb) · `brug` · `info` |
-| `ret` / `slet` | `ret L12 antal=3 udløb=+6m lok=kælder` · `ret #3 indhold=400 holdbar=365` · `slet L12` |
-| `hus` · `husstande` | `hus sommerhus` · `hus ny Sommerhus voksne=2 børn=1 døgn=7` · `hus ret døgn=7` · `hus slet Sommerhus` |
-| `sted` · `steder` · `flyt` | `sted ny Bryggers/Skab note=øverste hylde` · `sted skur` · `flyt L12 "Skur/Hylde 2"` · `t 570… 2 +6m @"Skur/Hylde 2"` |
-| `scan` / `stop` · `log` · `eksport json\|db` · `hjælp` | |
-
-Placeringer skrives som en sti med `/`, `>` eller `›` mellem niveauerne. Navne med mellemrum skal i citationstegn på kommandolinjen (`@"Skur/Hylde 2"`, `lok="Hylde 2"`). I spørgsmålet "Hvor står det?" kan du skrive frit eller vælge fra listen. En ny sti oprettes efter bekræftelse, og alle mellemliggende niveauer oprettes med. En kort søgning som `skab` er nok, hvis den kun passer på én placering.
-
-Datoformater: `2027-03-01` · `2027-03` · `1/3-27` · `01.03.2027` · `010327` · `03/27` (sidste dag i marts) · `+90d` · `+2u` · `+6m` · `+1å` · `-` (ingen).
-
-Rækker i oversigten kan også trykkes på: et afkrydsningspunkt skifter, og et lagerpunkt åbner detaljer.
+- **Tilføj vare:** scan en stregkode, eller søg på navn. Vælg antal, holdbarhed, købsdato og placering.
+- **Brug af lageret:** tryk på et parti og vælg **Brug**.
+- **USB-/Bluetooth-scanner:** scan når som helst. **Mere → Indstillinger → Scanning gør** bestemmer, om en scanning tilføjer, tilføjer 1 stk. uden spørgsmål, registrerer forbrug eller viser varen.
+- **Placeringer** har niveauer adskilt med `/`, f.eks. `Skur/Hylde 2`. Manglende niveauer oprettes.
 
 ## Ressourcer
 
@@ -223,8 +200,8 @@ Hent den nye kode, og kør `sh deploy/install.sh` igen (eller `docker compose up
 
 Browsere giver kun kameraadgang i en *secure context*, dvs. HTTPS eller `localhost`. Der er tre muligheder:
 
-1. **USB/Bluetooth-stregkodescanner** (HID-tastatur). Kræver hverken HTTPS eller kamera. Scanneren skriver koden og Enter; kommandolinjen åbner selv. Det er den hurtigste løsning til at registrere mange varer.
-2. **Reverse proxy med TLS** (Caddy, Nginx Proxy Manager, Traefik) foran `:8080`. Herefter virker `scan` på telefonen. Kører proxyen på en anden maskine eller container, skal `FORWARDED_ALLOW_IPS` sættes til dens IP (i `/etc/stabbur.env` eller `docker-compose.yml`). Ellers ser appen alle brugere som proxyen: fem forkerte logins spærrer for alle, og cookien markeres ikke `Secure`.
+1. **USB/Bluetooth-stregkodescanner** (HID-tastatur). Kræver hverken HTTPS eller kamera. Scanneren skriver koden og Enter; appen fanger det på alle sider. Det er den hurtigste løsning til at registrere mange varer.
+2. **Reverse proxy med TLS** (Caddy, Nginx Proxy Manager, Traefik) foran `:8080`. Herefter virker kameraet på telefonen. Kører proxyen på en anden maskine eller container, skal `FORWARDED_ALLOW_IPS` sættes til dens IP (i `/etc/stabbur.env` eller `docker-compose.yml`). Ellers ser appen alle brugere som proxyen: fem forkerte logins spærrer for alle, og cookien markeres ikke `Secure`.
 3. Cloudflare Tunnel eller tilsvarende. Login er indbygget, men sæt gerne Cloudflare Access foran, hvis appen bliver tilgængelig udefra.
 
 Chrome og Edge på Android bruger browserens indbyggede `BarcodeDetector`. Safari på iOS og Firefox falder tilbage til den medfølgende ZXing (`static/vendor/zxing.min.js`, Apache-2.0), så der hentes intet fra CDN.
@@ -264,7 +241,7 @@ Til papirkopien: se [Nødprint](#nødprint).
 
 ## API
 
-Alle kommandoer er tynde lag over REST, så alt kan også styres fra en shell:
+Appen er et tyndt lag over REST, så alt kan også styres fra en shell:
 
 ```bash
 H=http://stabbur:8080/api

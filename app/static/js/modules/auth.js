@@ -5,7 +5,7 @@ export default function register(app) {
   const { $ } = UI;
 
   function showAuth(setup) {
-    UI.closeSheet(); app.closeCmd(); app.emit('logout');
+    UI.closeSheet(); app.emit('logout');
     document.body.classList.add('anon');
     $('#nav').hidden = true; $('#who').hidden = true;
     $('#title').textContent = 'Stabbur';
@@ -58,69 +58,56 @@ export default function register(app) {
     await app.refresh();
   };
 
-  async function newPassword(label) {
-    const a = await app.ask(label, '', null, true);
-    if (a.length < 8) throw new Error('Adgangskoden skal være mindst 8 tegn');
-    const b = await app.ask('Gentag adgangskoden', '', null, true);
-    if (a !== b) throw new Error('Adgangskoderne er ikke ens');
-    return a;
+  const pwFields = (label) => [{ name: 'pw', label, type: 'password' }, { name: 'pw2', label: 'Gentag', type: 'password' }];
+  function checkPassword(v) {
+    if (v.pw.length < 8) throw new Error('Adgangskoden skal være mindst 8 tegn');
+    if (v.pw !== v.pw2) throw new Error('Adgangskoderne er ikke ens');
+    return v.pw;
   }
-  const confirm = async (q) => (await app.ask(q + ' Skriv ja', 'nej')).toLowerCase() === 'ja';
+  const ROLES = [['medlem', 'Medlem'], ['admin', 'Administrator']];
   const rerender = () => (app.screen.v === 'indstillinger' ? app.render() : null);
+  let users = [];
 
-  app.command('log ud', { aliases: ['logud', 'logout'], help: 'Log ud', run: async () => {
+  app.action('adgangskode', () => app.form({ title: 'Skift adgangskode', fields: [{ name: 'old', label: 'Nuværende', type: 'password' }, ...pwFields('Ny')], onSubmit: async (v) => {
+    await api('/auth/password', { method: 'POST', body: { old: v.old, new: checkPassword(v) } });
+    app.ok('Adgangskoden er skiftet · andre enheder er logget ud');
+  } }));
+  app.action('logud', async () => {
     await api('/auth/logout', { method: 'POST' });
     app.me = null; app.status = null; showAuth(false);
-  } });
+  });
 
-  app.command('adgangskode', { aliases: ['password', 'kode'], help: 'Skift din adgangskode', run: async () => {
-    const old = await app.ask('Nuværende adgangskode', '', null, true);
-    const pw = await newPassword('Ny adgangskode');
-    await api('/auth/password', { method: 'POST', body: { old, new: pw } });
-    app.ok('Adgangskoden er skiftet · andre enheder er logget ud');
-  } });
+  app.action('bruger-ny', () => app.form({ title: 'Ny bruger', submit: 'Opret', fields: [{ name: 'username', label: 'Brugernavn' }, { name: 'role', label: 'Rolle', type: 'select', options: ROLES, value: 'medlem' }, ...pwFields('Adgangskode')], onSubmit: async (v) => {
+    await api('/users', { method: 'POST', body: { username: v.username, role: v.role, password: checkPassword(v) } });
+    await rerender(); app.ok('Bruger oprettet: ' + v.username);
+  } }));
+  app.action('bruger', (el) => {
+    const u = users.find((x) => x.id === +el.dataset.id); if (!u) return;
+    app.menu(u.username, [
+      ['Ret', () => app.form({ title: u.username, fields: [{ name: 'username', label: 'Brugernavn', value: u.username }, { name: 'role', label: 'Rolle', type: 'select', options: ROLES, value: u.role }, ...pwFields('Ny adgangskode (valgfri)')], onSubmit: async (v) => {
+        const body = {};
+        if (v.username !== u.username) body.username = v.username;
+        if (v.role !== u.role) body.role = v.role;
+        if (v.pw || v.pw2) body.password = checkPassword(v);
+        if (!Object.keys(body).length) return;
+        await api('/users/' + u.id, { method: 'PATCH', body });
+        if (u.id === app.me.id) Object.assign(app.me, body.role ? { role: body.role } : {}, body.username ? { username: body.username } : {});
+        await rerender(); app.ok(`${v.username} opdateret${body.password ? ' · logget ud alle steder' : ''}`);
+      } })],
+      ['Slet bruger', () => app.form({ title: `Slet ${u.username}?`, submit: 'Slet', danger: true, onSubmit: async () => {
+        await api('/users/' + u.id, { method: 'DELETE' });
+        await rerender(); app.ok('Bruger slettet: ' + u.username);
+      } }), 'c-bad'],
+    ]);
+  });
 
-  app.command('bruger', { aliases: ['user'], help: 'bruger ny <navn> [admin] | ret <navn> rolle= navn= adgangskode | slet <navn>', run: async (args) => {
-    const [o, rest] = F.kv(args); const sub = (rest[0] || 'liste').toLowerCase(), name = rest[1];
-    if (app.me?.role !== 'admin') throw new Error('Kun administratorer kan styre brugere');
-    const users = await api('/users');
-    const find = () => { const u = users.find((x) => x.username.toLowerCase() === (name || '').toLowerCase()); if (!u) throw new Error('Ukendt bruger: ' + (name || '')); return u; };
-    if (sub === 'liste' || sub === 'ls') return app.go('indstillinger');
-    if (sub === 'ny') {
-      if (!name) throw new Error('bruger ny <navn> [admin]');
-      const role = rest[2] === 'admin' || o.rolle === 'admin' ? 'admin' : 'medlem';
-      await api('/users', { method: 'POST', body: { username: name, password: await newPassword(`Adgangskode til ${name}`), role } });
-      await rerender(); return app.ok(`Bruger oprettet: ${name} (${role})`);
-    }
-    if (sub === 'ret') {
-      const u = find(), body = {};
-      if (o.rolle) body.role = o.rolle;
-      if (o.navn) body.username = o.navn;
-      if (rest.includes('adgangskode') || o.adgangskode !== undefined) body.password = await newPassword(`Ny adgangskode til ${u.username}`);
-      if (!Object.keys(body).length) throw new Error('bruger ret <navn> rolle=admin|medlem navn=… adgangskode');
-      await api('/users/' + u.id, { method: 'PATCH', body });
-      if (u.id === app.me.id) Object.assign(app.me, body.role ? { role: body.role } : {}, body.username ? { username: body.username } : {});
-      await rerender(); return app.ok(`${u.username} opdateret${body.password ? ' · logget ud alle steder' : ''}`);
-    }
-    if (sub === 'slet') {
-      const u = find();
-      if (!(await confirm(`Slet brugeren ${u.username}?`))) return app.toast('Ikke slettet');
-      await api('/users/' + u.id, { method: 'DELETE' });
-      await rerender(); return app.ok('Bruger slettet: ' + u.username);
-    }
-    throw new Error('bruger liste | ny | ret | slet');
-  } });
-
-  app.settings(80, () => UI.section('Konto',
-    UI.fillRow('Skift adgangskode', '', 'adgangskode') + UI.fillRow('Log ud', '', 'log ud'),
-    `${esc(app.me?.username || '')} · ${esc(app.me?.role || '')}`));
+  app.dataRow(90, () => UI.row('Skift adgangskode', { act: 'adgangskode' }) + UI.row('Log ud', { act: 'logud', sub: app.me?.username || '', cls: 'c-bad' }));
 
   app.settings(85, async () => {
     if (app.me?.role !== 'admin') return '';
-    const users = await api('/users');
+    users = await api('/users');
     return UI.section('Brugere',
-      users.map((u) => UI.fillRow(u.username, u.role, `bruger ret ${u.username} `, u.last_login ? 'Sidst logget ind ' + u.last_login.slice(0, 16) : 'Aldrig logget ind')).join('') +
-      UI.fillRow('Ny bruger', '', 'bruger ny ', 'bruger ny <navn> [admin]'),
-      users.length, `Tryk på en bruger: ${UI.kbd('rolle=admin')}, ${UI.kbd('adgangskode')}, ${UI.kbd('navn=…')} eller ${UI.kbd('bruger slet <navn>')}.`);
+      users.map((u) => UI.row(u.username, { value: u.role, sub: u.last_login ? 'Sidst logget ind ' + u.last_login.slice(0, 16) : 'Aldrig logget ind', act: 'bruger', data: { id: u.id } })).join('') +
+      UI.row('Ny bruger', { act: 'bruger-ny' }), users.length);
   });
 }
