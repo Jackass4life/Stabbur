@@ -30,8 +30,11 @@ export default function register(app) {
     } });
   }
   /** Stregkode → then(vare). Ukendte varer oprettes først. */
-  async function byBarcode(code, then) {
+  async function byBarcode(code, then, { opensPanel = true } = {}) {
+    const fresh = UI.panelGuard();
     const r = await api('/lookup/' + code);
+    // Et langsomt opslag må ikke overskrive en formular, brugeren har åbnet imens
+    if (!fresh() && (opensPanel || r.source !== 'local')) return app.toast('Scanningen blev droppet. Scan igen');
     if (r.source === 'local') return then(r.product);
     app.toast(r.source === 'off' ? 'Fundet: ' + r.suggestion.name : 'Ukendt stregkode — udfyld varen én gang');
     return newProduct({ barcode: code, suggestion: r.suggestion }, then);

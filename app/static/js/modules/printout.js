@@ -29,7 +29,7 @@ export default function register(app) {
   app.dataRow(15, () => `<button type="button" class="row" data-act="printout"><span class="badge" style="background:#8e8e93">${UI.icon('pdf')}</span><span class="t"><span class="n">Nødprint (PDF)</span></span><span class="r">›</span></button>`);
 
   app.settings(35, (st) => UI.section('Nødprint',
-    UI.row('Forældet efter', { value: st.settings.print_days + ' dage', sub: 'Kun hvis lageret er ændret', act: 'set-print' }) +
-    UI.row('Forældet ved', { value: st.settings.print_changes + ' ændringer', sub: 'Uanset alder', act: 'set-print' })));
+    UI.row('Forældet efter', { value: st.settings.print_days + ' dage', sub: 'Kun hvis lageret er ændret', act: 'set-print', data: { key: 'age' } }) +
+    UI.row('Forældet ved', { value: st.settings.print_changes + ' ændringer', sub: 'Uanset alder', act: 'set-print', data: { key: 'changes' } })));
   app.action('set-print', () => app.editSettings('Nødprint', [{ name: 'print_days', label: 'Dage' }, { name: 'print_changes', label: 'Ændringer' }]));
 }

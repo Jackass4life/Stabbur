@@ -36,11 +36,47 @@ export function toast(text, isErr = false) {
 export const ok = (t) => toast(t);
 export const err = (t) => toast(t, true);
 
+// ---------- panel nedefra ----------
+let revision = 0, opener = null, scanHandler = null;
+const behind = () => [$('#nav'), $('.page')];          // gøres inert, så Tab bliver i panelet
+
 export function sheet(html) {
+  if ($('#sheet').hidden) opener = document.activeElement;
+  revision++; scanHandler = null;
   $('#sheetbody').innerHTML = html; $('#sheet').hidden = false;
-  $('.sheet-card').focus({ preventScroll: true });     // tastatur og skærmlæser følger med ind i panelet
+  behind().forEach((el) => { el.inert = true; });
+  const card = $('.sheet-card'), title = $('#sheetbody h2');
+  if (title) { title.id = 'sheettitle'; card.setAttribute('aria-labelledby', title.id); } else card.removeAttribute('aria-labelledby');
+  card.focus({ preventScroll: true });                 // tastatur og skærmlæser følger med ind i panelet
 }
-export function closeSheet() { $('#sheet').hidden = true; }
+export function closeSheet() {
+  if ($('#sheet').hidden) return;                      // kaldes også ved navigation; flyt ikke fokus da
+  revision++; scanHandler = null;
+  $('#sheet').hidden = true;
+  behind().forEach((el) => { el.inert = false; });
+  restoreFocus(opener);
+}
+/** Tab og Shift+Tab går rundt i panelet i stedet for ud i browserens egne felter. */
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab' || $('#sheet').hidden) return;
+  const card = $('.sheet-card');
+  const list = [...card.querySelectorAll('button, input, select, textarea')].filter((c) => !c.disabled && c.offsetParent !== null);
+  if (!list.length) return;
+  const first = list[0], last = list.at(-1), at = document.activeElement;
+  if (e.shiftKey ? at === first || at === card : at === last) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+});
+/** Tilbage til knappen, der åbnede panelet. Er siden tegnet om, findes den tilsvarende knap, ellers indholdet. */
+function restoreFocus(el) {
+  // Alle data-attributter skal passe: flere rækker kan have samme handling
+  const same = () => el?.dataset?.act && $(Object.entries(el.dataset).map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join(''));
+  const target = (el?.isConnected && el !== document.body && el.offsetParent !== null) ? el : same() || $('#view');
+  target.focus({ preventScroll: true });
+}
+/** Et panel kan tage imod scanninger selv (sættes efter sheet(); nulstilles, når panelet skiftes). */
+export const onSheetScan = (fn) => { scanHandler = fn; };
+export const sheetScan = () => scanHandler;
+/** Husk panelet nu. Funktionen svarer false, hvis brugeren siden har åbnet, skiftet eller lukket et panel. */
+export const panelGuard = () => { const r = revision; return () => r === revision; };
 
 /** Farvetone for en procent: ok / warn / crit / bad (ikke købt) / none (uden mål). */
 export const tone = (pct, have) => pct === null ? 'none' : pct >= 100 ? 'ok' : (have ?? 0) <= 0 ? 'bad' : pct >= 60 ? 'warn' : 'crit';

@@ -61,12 +61,14 @@ export default function register(app) {
         `<button type="button" class="row" data-p="new"><span class="t"><span class="n" style="color:var(--blue)">${q ? `Ny vare: ${esc(q)}` : 'Ny vare'}</span></span><span class="r">›</span></button>`;
     };
     const fail = (e) => app.handleErr(e);
+    UI.onSheetScan(addBarcode);                       // en scanning her tilføjer altid, uanset scanningstilstanden
     input.addEventListener('input', draw); draw();
     hits.addEventListener('click', (e) => {
       const b = e.target.closest('[data-p]'); if (!b) return;
       const q = input.value.trim();
       if (b.dataset.p === 'new') return F.isBarcode(q) ? addBarcode(q).catch(fail) : catalog().newProduct({ name: q }, addForm);
-      api('/products/' + b.dataset.p).then(addForm).catch(fail);
+      const fresh = UI.panelGuard();
+      api('/products/' + b.dataset.p).then((p) => { if (fresh()) addForm(p); }).catch(fail);
     });
     form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -78,17 +80,19 @@ export default function register(app) {
   // ---------- scanning ----------
   async function scanned(code) {
     if (mode === 'tilføj') return addBarcode(code);
+    if (mode === 'hurtig') return addBarcodeQuick(code);
+    const fresh = UI.panelGuard();
     const r = await api('/lookup/' + code);
+    if (!fresh()) return app.toast('Scanningen blev droppet. Scan igen');
     if (mode === 'info') {
       if (r.source === 'local') return app.services.checklist?.showItem(r.product.item_id);
       return app.toast(r.source === 'off' ? 'Ikke på lager: ' + r.suggestion.name : 'Ukendt stregkode');
     }
-    if (mode === 'hurtig') return addBarcodeQuick(code);
     if (r.source !== 'local') throw new Error('Ukendt stregkode ' + code);
     useForm(r.product.name, { product_id: r.product.id });
   }
   /** Ét stk. uden spørgsmål: holdbarhed fra varen, placering som sidst. */
-  const addBarcodeQuick = (code) => catalog().byBarcode(code, (p) => save(p, { qty: 1, expires: p.tracks_expiry ? shelfDate(p) : '' }, lastLoc() ? +lastLoc() : null));
+  const addBarcodeQuick = (code) => catalog().byBarcode(code, (p) => save(p, { qty: 1, expires: p.tracks_expiry ? shelfDate(p) : '' }, lastLoc() ? +lastLoc() : null), { opensPanel: false });
   app.onBarcode = scanned;
 
   // ---------- parti ----------
@@ -229,7 +233,7 @@ export default function register(app) {
     mode = v.mode; store.set('mode', mode); await app.render();
   } }));
   app.settings(30, (st) => UI.section('Varsler og scanning',
-    UI.row('Varsel før udløb', { value: st.settings.warn_days + ' dage', sub: 'Gælder alle husstande', act: 'set-varsler' }) +
-    UI.row('Kritisk før udløb', { value: st.settings.crit_days + ' dage', act: 'set-varsler' }) +
+    UI.row('Varsel før udløb', { value: st.settings.warn_days + ' dage', sub: 'Gælder alle husstande', act: 'set-varsler', data: { key: 'warn' } }) +
+    UI.row('Kritisk før udløb', { value: st.settings.crit_days + ' dage', act: 'set-varsler', data: { key: 'crit' } }) +
     UI.row('Scanning gør', { value: MODES.find(([k]) => k === mode)[1], sub: 'Gælder denne enhed', act: 'set-scan' })));
 }
