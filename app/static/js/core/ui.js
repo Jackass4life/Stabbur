@@ -36,11 +36,37 @@ export function toast(text, isErr = false) {
 export const ok = (t) => toast(t);
 export const err = (t) => toast(t, true);
 
+// ---------- panel nedefra ----------
+let revision = 0, opener = null, scanHandler = null;
+const behind = () => [$('#nav'), $('.page')];          // gøres inert, så Tab bliver i panelet
+
 export function sheet(html) {
+  if ($('#sheet').hidden) opener = document.activeElement;
+  revision++; scanHandler = null;
   $('#sheetbody').innerHTML = html; $('#sheet').hidden = false;
-  $('.sheet-card').focus({ preventScroll: true });     // tastatur og skærmlæser følger med ind i panelet
+  behind().forEach((el) => { el.inert = true; });
+  const card = $('.sheet-card'), title = $('#sheetbody h2');
+  if (title) { title.id = 'sheettitle'; card.setAttribute('aria-labelledby', title.id); } else card.removeAttribute('aria-labelledby');
+  card.focus({ preventScroll: true });                 // tastatur og skærmlæser følger med ind i panelet
 }
-export function closeSheet() { $('#sheet').hidden = true; }
+export function closeSheet() {
+  if ($('#sheet').hidden) return;                      // kaldes også ved navigation; flyt ikke fokus da
+  revision++; scanHandler = null;
+  $('#sheet').hidden = true;
+  behind().forEach((el) => { el.inert = false; });
+  restoreFocus(opener);
+}
+/** Tilbage til knappen, der åbnede panelet. Er siden tegnet om, findes den tilsvarende knap, ellers indholdet. */
+function restoreFocus(el) {
+  const same = () => el?.dataset?.act && $(`[data-act="${el.dataset.act}"]${el.dataset.id ? `[data-id="${el.dataset.id}"]` : ''}`);
+  const target = (el?.isConnected && el !== document.body && el.offsetParent !== null) ? el : same() || $('#view');
+  target.focus({ preventScroll: true });
+}
+/** Et panel kan tage imod scanninger selv (sættes efter sheet(); nulstilles, når panelet skiftes). */
+export const onSheetScan = (fn) => { scanHandler = fn; };
+export const sheetScan = () => scanHandler;
+/** Husk panelet nu. Funktionen svarer false, hvis brugeren siden har åbnet, skiftet eller lukket et panel. */
+export const panelGuard = () => { const r = revision; return () => r === revision; };
 
 /** Farvetone for en procent: ok / warn / crit / bad (ikke købt) / none (uden mål). */
 export const tone = (pct, have) => pct === null ? 'none' : pct >= 100 ? 'ok' : (have ?? 0) <= 0 ? 'bad' : pct >= 60 ? 'warn' : 'crit';

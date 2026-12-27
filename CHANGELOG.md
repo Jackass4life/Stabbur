@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Rettet
+- En scanning, mens Tilføj vare er åben, tilføjer altid varen, uanset scanningstilstanden (#11).
+- Et langsomt stregkodeopslag overskriver ikke længere en formular, der er åbnet imens (#11).
+- Paneler har et navn for skærmlæsere, holder på fokus og giver det tilbage ved lukning (#11).
 - Ret af en vare bevarer indhold pr. stk for varer med enheden stk (#7).
 - En stregkodescanner virker, selv om et informationspanel eller Tilføj vare er åbent (#7).
 - Tastatur og skærmlæser flyttes med ind i nye paneler (#7).

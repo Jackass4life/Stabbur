@@ -28,7 +28,9 @@ export default function register(app) {
   async function showItem(id) {
     const x = items().find((i) => i.id === +id); if (!x) return;
     const t = UI.tone(x.pct, x.have);
+    const fresh = UI.panelGuard();
     const lots = (await app.services.inventory?.lotsForItem(x)) ?? '';      // valgfrit: kun med lagermodulet
+    if (!fresh()) return;
     app.sheet(`<h2>${esc(x.name)}</h2><div class="sec" style="margin:0 4px">${esc(x.section)}${x.optional ? ' · valgfri' : ''}</div>
       ${x.kind === 'stock' ? `<div class="big"><div><b>${esc(amt(x.have, x.unit))}</b><span>på lager</span></div><div><b>${x.target > 0 ? esc(amt(x.target, x.unit)) : '—'}</b><span>mål</span></div>
       ${x.days_covered !== null ? `<div><b>${num(x.days_covered)}</b><span>døgn</span></div>` : ''}</div>
