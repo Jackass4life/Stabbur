@@ -56,9 +56,19 @@ export function closeSheet() {
   behind().forEach((el) => { el.inert = false; });
   restoreFocus(opener);
 }
+/** Tab og Shift+Tab går rundt i panelet i stedet for ud i browserens egne felter. */
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab' || $('#sheet').hidden) return;
+  const card = $('.sheet-card');
+  const list = [...card.querySelectorAll('button, input, select, textarea')].filter((c) => !c.disabled && c.offsetParent !== null);
+  if (!list.length) return;
+  const first = list[0], last = list.at(-1), at = document.activeElement;
+  if (e.shiftKey ? at === first || at === card : at === last) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+});
 /** Tilbage til knappen, der åbnede panelet. Er siden tegnet om, findes den tilsvarende knap, ellers indholdet. */
 function restoreFocus(el) {
-  const same = () => el?.dataset?.act && $(`[data-act="${el.dataset.act}"]${el.dataset.id ? `[data-id="${el.dataset.id}"]` : ''}`);
+  // Alle data-attributter skal passe: flere rækker kan have samme handling
+  const same = () => el?.dataset?.act && $(Object.entries(el.dataset).map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join(''));
   const target = (el?.isConnected && el !== document.body && el.offsetParent !== null) ? el : same() || $('#view');
   target.focus({ preventScroll: true });
 }

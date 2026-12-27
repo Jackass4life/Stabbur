@@ -150,7 +150,7 @@ export default function register(app) {
   app.settings(20, (st) => {
     const s = st.settings;
     return UI.section('Personer og døgn',
-      UI.row('Personer', { value: F.people(s), act: 'set-personer' }) +
-      UI.row('Klar i antal døgn', { value: s.days, sub: 'Myndighederne anbefaler mindst 3', act: 'set-personer' }));
+      UI.row('Personer', { value: F.people(s), act: 'set-personer', data: { key: 'persons' } }) +
+      UI.row('Klar i antal døgn', { value: s.days, sub: 'Myndighederne anbefaler mindst 3', act: 'set-personer', data: { key: 'days' } }));
   });
 }

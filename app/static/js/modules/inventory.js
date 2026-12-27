@@ -233,7 +233,7 @@ export default function register(app) {
     mode = v.mode; store.set('mode', mode); await app.render();
   } }));
   app.settings(30, (st) => UI.section('Varsler og scanning',
-    UI.row('Varsel før udløb', { value: st.settings.warn_days + ' dage', sub: 'Gælder alle husstande', act: 'set-varsler' }) +
-    UI.row('Kritisk før udløb', { value: st.settings.crit_days + ' dage', act: 'set-varsler' }) +
+    UI.row('Varsel før udløb', { value: st.settings.warn_days + ' dage', sub: 'Gælder alle husstande', act: 'set-varsler', data: { key: 'warn' } }) +
+    UI.row('Kritisk før udløb', { value: st.settings.crit_days + ' dage', act: 'set-varsler', data: { key: 'crit' } }) +
     UI.row('Scanning gør', { value: MODES.find(([k]) => k === mode)[1], sub: 'Gælder denne enhed', act: 'set-scan' })));
 }
