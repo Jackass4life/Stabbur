@@ -147,3 +147,25 @@ def test_upgrade_from_v05(tmp_path):
         assert a.get("/lots")[0]["location"] == "Bryggers › Skab"
         hs = {h["name"]: h for h in a.get("/households")}
         assert hs["Sommerhus"]["days"] == 7 and hs["Sommerhus"]["lots"] == 1
+
+
+def test_single_items_become_checks_without_losing_data(tmp_path):
+    """Opgradering: varer på lager giver flueben og slettes ikke. Ændrede mål røres ikke."""
+    with TestClient(build(tmp_path)) as client:
+        a = Api(client)
+        a.post("/auth/setup", json={"username": "admin", "password": PW})
+        # Tilbage til tilstanden før opgraderingen
+        from app.core.db import tx
+        with tx() as c:
+            c.execute("UPDATE items SET kind='stock', unit='stk', target_fixed=1 WHERE name IN ('Lommelygte','FM-radio')")
+            c.execute("UPDATE items SET target_fixed=2 WHERE name='FM-radio'")
+            c.execute("DELETE FROM schema_migrations WHERE id='checklist.003'")
+        pid = a.post("/products", json={"name": "Pandelampe", "item": "Lommelygte"})["id"]
+        a.post("/lots", json={"product_id": pid, "qty": 1})
+    with TestClient(build(tmp_path)) as client:
+        a = Api(client)
+        a.post("/auth/login", json={"username": "admin", "password": PW})
+        items = {x["name"]: x for x in a.get("/status")["items"]}
+        assert items["Lommelygte"]["kind"] == "check" and items["Lommelygte"]["checked"]
+        assert items["FM-radio"]["kind"] == "stock"
+        assert [l["name"] for l in a.get("/lots")] == ["Pandelampe"]
