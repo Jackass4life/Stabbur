@@ -162,6 +162,10 @@ def test_single_items_become_checks_without_losing_data(tmp_path):
             c.execute("DELETE FROM schema_migrations WHERE id='checklist.003'")
         pid = a.post("/products", json={"name": "Pandelampe", "item": "Lommelygte"})["id"]
         a.post("/lots", json={"product_id": pid, "qty": 1})
+        # Som i ældre databaser: partiet har ingen husstand, før inventory.001 har kørt
+        with tx() as c:
+            c.execute("UPDATE lots SET household_id=NULL")
+            c.execute("DELETE FROM schema_migrations WHERE id='inventory.001'")
     with TestClient(build(tmp_path)) as client:
         a = Api(client)
         a.post("/auth/login", json={"username": "admin", "password": PW})

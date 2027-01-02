@@ -61,18 +61,22 @@ def _003(c):
     """Punkter, man blot skal have ét af, bliver til flueben. Punkter med et ændret mål røres ikke.
 
     Registrerede varer slettes ikke. En husstand med mindst 1 på lager får fluebenet sat."""
-    has_stock = "household_id" in columns(c, "lots")         # lageret kan mangle (nyinstallation)
+    lots = columns(c, "lots")                                # tom: lageret findes ikke (nyinstallation)
+    # Partier uden husstand hører til den første, som inventory.001 (kører efter denne) også afgør det
+    first = "(SELECT MIN(id) FROM households)"
+    owner = f"COALESCE(l.household_id, {first})" if "household_id" in lots else first
     for name in SINGLE_ITEMS:
         r = c.execute("SELECT id FROM items WHERE name=? AND kind='stock' AND target_fixed=1 "
                       "AND target_per_person=0 AND target_per_person_day=0", (name,)).fetchone()
         if not r:
             continue
         c.execute("UPDATE items SET kind='check' WHERE id=?", (r["id"],))
-        if has_stock:
+        if lots:
             c.execute("INSERT OR IGNORE INTO item_checks(household_id,item_id,checked) "
-                      "SELECT l.household_id, p.item_id, 1 FROM lots l JOIN products p ON p.id=l.product_id "
+                      f"SELECT h.id, p.item_id, 1 FROM lots l JOIN products p ON p.id=l.product_id "
+                      f"JOIN households h ON h.id={owner} "
                       "WHERE p.item_id=? AND (l.expires IS NULL OR l.expires>=date('now','localtime')) "
-                      "GROUP BY l.household_id HAVING SUM(l.qty*p.amount)>=1", (r["id"],))
+                      "GROUP BY h.id HAVING SUM(l.qty*p.amount)>=1", (r["id"],))
 
 
 def sync_seed(c):
