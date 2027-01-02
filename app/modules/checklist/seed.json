@@ -23,16 +23,16 @@
 
     {"s": "Hygiejne og toilet", "n": "Toiletpapir", "u": "rl", "k": "stock", "ppd": 0.5, "e": 0, "src": "Mængde er eget skøn"},
     {"s": "Hygiejne og toilet", "n": "Håndsprit", "u": "stk", "k": "stock", "f": 1, "e": 1, "src": "Håndsdesinfektion"},
-    {"s": "Hygiejne og toilet", "n": "Vådservietter", "u": "pk", "k": "stock", "f": 1, "e": 0, "src": "Tjeklisten"},
+    {"s": "Hygiejne og toilet", "n": "Vådservietter", "u": "", "k": "check", "src": "Tjeklisten"},
     {"s": "Hygiejne og toilet", "n": "Bleer/bind/tamponer", "u": "pk", "k": "stock", "e": 0, "o": 1, "src": "Efter behov. Sæt eget mål"},
-    {"s": "Hygiejne og toilet", "n": "Affaldsposer til afføring", "u": "rl", "k": "stock", "f": 1, "e": 0, "src": "Solide poser — bruges hvis toilettet ikke kan skylle"},
+    {"s": "Hygiejne og toilet", "n": "Affaldsposer til afføring", "u": "", "k": "check", "src": "Solide poser — bruges hvis toilettet ikke kan skylle"},
     {"s": "Hygiejne og toilet", "n": "Andre hygiejneartikler", "u": "", "k": "check", "src": "Andre nødvendige hygiejneartikler"},
 
     {"s": "Varme", "n": "Tæpper og dyner", "u": "stk", "k": "stock", "pp": 1, "e": 0, "src": "1 pr. person er eget skøn"},
     {"s": "Varme", "n": "Varmt tøj", "u": "", "k": "check", "src": "Tjeklisten"},
 
-    {"s": "Nødstrøm og lys", "n": "Powerbank/batteripakke", "u": "stk", "k": "stock", "f": 1, "e": 0, "src": "Tjeklisten"},
-    {"s": "Nødstrøm og lys", "n": "Lommelygte", "u": "stk", "k": "stock", "f": 1, "e": 0, "src": "Tjeklisten"},
+    {"s": "Nødstrøm og lys", "n": "Powerbank/batteripakke", "u": "", "k": "check", "src": "Tjeklisten"},
+    {"s": "Nødstrøm og lys", "n": "Lommelygte", "u": "", "k": "check", "src": "Tjeklisten"},
     {"s": "Nødstrøm og lys", "n": "Ekstra batterier", "u": "stk", "k": "stock", "f": 8, "e": 1, "src": "Antal er eget skøn"},
     {"s": "Nødstrøm og lys", "n": "Stearinlys og tændstikker", "u": "pk", "k": "stock", "e": 0, "o": 1, "src": "Eventuelt"},
 
@@ -49,7 +49,7 @@
     {"s": "Betaling", "n": "Pinkoder husket", "u": "", "k": "check", "src": "Offline-kortbetaling kræver de fleste steder pinkode"},
     {"s": "Betaling", "n": "Betalingsløsning på telefonen", "u": "", "k": "check", "src": "Til kontooverførsler, f.eks. mobilbank"},
 
-    {"s": "Kommunikation", "n": "FM-radio", "u": "stk", "k": "stock", "f": 1, "e": 0, "src": "Med batterier, håndsving eller solceller — alternativt bilradio"},
+    {"s": "Kommunikation", "n": "FM-radio", "u": "", "k": "check", "src": "Med batterier, håndsving eller solceller — alternativt bilradio"},
     {"s": "Kommunikation", "n": "Liste med vigtige telefonnumre", "u": "", "k": "check", "src": "På papir"},
     {"s": "Kommunikation", "n": "Aftaler med dine nærmeste", "u": "", "k": "check", "src": "Hvilke planer I har, og hvordan I hjælper hinanden"},
 

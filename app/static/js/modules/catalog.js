@@ -4,11 +4,13 @@ export default function register(app) {
   const { esc, amt, num } = F;
 
   const itemNames = () => (app.status?.items || []).filter((x) => x.kind === 'stock');
-  const itemOptions = () => [['', 'Vælg …'], ...itemNames().map((x) => [x.name, `${x.name} (${x.section})`])];
+  // Varens nuværende punkt skal kunne vælges, også hvis det er blevet til et flueben
+  const itemOptions = (current) => [['', 'Vælg …'], ...(app.status?.items || []).filter((x) => x.kind === 'stock' || x.name === current)
+    .map((x) => [x.name, `${x.name} (${x.section})`])];
   const unitOf = (name) => itemNames().find((x) => x.name === name)?.unit;
   const fields = (p) => [
     { name: 'name', label: 'Navn', value: p.name },
-    { name: 'item', label: 'Punkt', type: 'select', options: itemOptions(), value: p.item },
+    { name: 'item', label: 'Punkt', type: 'select', options: itemOptions(p.item), value: p.item },
     { name: 'amount', label: 'Indhold pr. stk (i punktets enhed)', type: 'number', value: p.amount ?? 1, when: (v) => !!v.item },     // også for stk: en pakke kan indeholde flere
     { name: 'shelf_days', label: 'Holdbarhed i dage (valgfri)', type: 'number', value: p.shelf_days ?? '' },
     { name: 'barcode', label: 'Stregkode (valgfri)', value: p.barcode ?? '' },
